@@ -1,0 +1,79 @@
+name: ✨ Feature Request
+description: Sugira uma nova funcionalidade ou melhoria
+title: "[FEATURE] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pela sugestão! Descreva a feature desejada.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema / Contexto
+      description: Qual problema esta feature resolve? Qual o caso de uso?
+      placeholder: |
+        Atualmente o MutacoreEngine não suporta múltiplos protocolos simultâneos...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução Proposta
+      description: Como você imagina a implementação?
+      placeholder: |
+        Adicionar campo `protocols: Vec<Protocol>` no `InterfaceContract` e modificiar `adapt_interface` para retornar múltiplos harnesses...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas Consideradas
+      description: Outras abordagens que você considerou
+      placeholder: |
+        - Usar enum em vez de Vec (mais simples mas menos flexível)
+        - Delegar para Life-Harness (mais limpo mas requer refatoração maior)
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente Principal
+      options:
+        - MutacoreEngine (Core loop)
+        - REA Integration
+        - Life-Harness (Bindings)
+        - Volo-UI (Terminal)
+        - Rust Validator
+        - Python Hodge
+        - Docs
+        - CI/CD
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridade
+      options:
+        - 🔴 Crítica (bloqueia roadmap)
+        - 🟡 Alta (próximo sprint)
+        - 🟢 Média (backlog)
+        - ⚪ Baixa (nice to have)
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de Aceitação
+      description: Como saber quando está pronto?
+      placeholder: |
+        - [ ] MutacoreEngine aceita múltiplos protocolos
+        - [ ] Testes de integração passam
+        - [ ] Docs atualizadas
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: Li a documentação em `docs/SYMBIOTA.md` e `docs/CONTINUITY.md`
+          required: true
+        - label: Verifiquei se não existe issue/PR similar
+          required: true

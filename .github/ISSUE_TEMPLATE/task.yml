@@ -1,0 +1,81 @@
+name: 📋 Task / Roadmap Item
+description: Item de trabalho planejado no roadmap
+title: "[TASK] "
+labels: ["task", "roadmap"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Task derivada do roadmap em `docs/CONTINUITY.md`
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Fase do Roadmap
+      options:
+        - Fase 1: Fundação MUTACORE Core
+        - Fase 2: REA Integration
+        - Fase 3: Life-Harness & Volo-UI
+        - Fase 4: Ecossistema & Governança
+        - Tech Debt / Manutenção
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Referência no CONTINUITY.md
+      description: Ex: "MutacoreEngine - read_environment_via_rea()"
+      placeholder: "MutacoreEngine - implementação completa"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição Técnica
+      description: O que precisa ser feito, detalhes de implementação
+      placeholder: |
+        Implementar `MutacoreEngine` class com:
+        - `__init__`: inicializa `active_interface_contract` e `state_space_dimension`
+        - `read_environment_via_rea(rea_stream_data)`: consome JSON do REA, retorna profile
+        - `adapt_interface(environment_profile)`: seleciona protocolo baseado em entropia
+        - Loop principal `run()` assíncrono
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de Aceitação (Definition of Done)
+      placeholder: |
+        - [ ] Código implementado em `src/python/mutacore_engine.py`
+        - [ ] Testes unitários em `src/python/tests/test_mutacore_engine.py`
+        - [ ] `cargo test` e `pytest` passam
+        - [ ] Integração com `hodge_automation.py` validada
+        - [ ] `docs/CONTINUITY.md` atualizado
+        - [ ] `docs/DEVELOPMENT.md` atualizado se novos padrões
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependências / Bloqueadores
+      placeholder: |
+        - REA stream schema definido (Issue #XX)
+        - Kappa threshold values definidos
+  - type: dropdown
+    id: size
+    attributes:
+      label: Estimativa de Esforço
+      options:
+        - XS (< 1 dia)
+        - S (1-2 dias)
+        - M (3-5 dias)
+        - L (1-2 semanas)
+        - XL (> 2 semanas)
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: Li `docs/CONTINUITY.md` para contexto
+          required: true
+        - label: Li `docs/DEVELOPMENT.md` para padrões
+          required: true

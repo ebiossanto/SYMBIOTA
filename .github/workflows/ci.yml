@@ -1,0 +1,35 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    uses: ./.github/workflows/rust-ci.yml
+    secrets: inherit
+
+  python:
+    uses: ./.github/workflows/python-ci.yml
+    secrets: inherit
+
+  # Job final que aguarda todos os anteriores
+  status:
+    name: Overall Status
+    runs-on: ubuntu-latest
+    needs: [rust, python]
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [ "${{ needs.rust.result }}" != "success" ] || [ "${{ needs.python.result }}" != "success" ]; then
+            echo "::error::One or more CI jobs failed"
+            exit 1
+          fi
+          echo "All CI jobs passed!"

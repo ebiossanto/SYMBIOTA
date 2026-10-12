@@ -1,0 +1,137 @@
+# SYMBIOTA / MUTACORE — Resumo em Linguagem Simples
+
+> **Para gestores, stakeholders e qualquer pessoa sem formação técnica profunda**
+
+---
+
+## 🎯 O Que É Este Projeto?
+
+**SYMBIOTA** é o nome do repositório de pesquisa.  
+**MUTACORE** é o "cérebro" técnico que estamos construindo.
+
+**Em uma frase**: Um sistema que permite um software **conversar com qualquer hardware ou outro software desconhecido** — sem precisar reinstalar, reconfigurar ou reiniciar.
+
+---
+
+## 🤔 O Problema Que Resolvemos
+
+Hoje, quando você conecta um dispositivo novo (impressora, sensor, GPU, robô) ou integra um sistema legado:
+
+1. ❌ Precisa instalar **driver específico**
+2. ❌ Precisa **reiniciar** o sistema
+3. ❌ Se o driver falha, **tudo para** (efeito dominó)
+4. ❌ Cada fabricante fala uma **linguagem diferente**
+
+**Nossa solução**: O software **aprende sozinho** como falar com o componente novo, na hora, sem parar.
+
+---
+
+## 🧠 Como Funciona (Analogia Simples)
+
+Imagine um **tradutor universal instantâneo**:
+
+| Etapa | O Que Acontece | Analogia |
+|-------|----------------|----------|
+| **1. Escuta (REA)** | Observa sinais elétricos, comandos, logs do componente novo | "Ouvir alguém falar língua desconhecida" |
+| **2. Entende (Core)** | Extrai padrões matemáticos — qual a "gramática" daquele hardware | "Descobrir regras: verbos, substantivos, ordem" |
+| **3. Adapta (Harness)** | Cuma uma "ponte" personalizada na hora — sem recompilar | "Montar tradutor sob medida em segundos" |
+| **4. Mostra (UI)** | Desenha interface no terminal baseada no que o hardware permite | "Mostrar botões certos pro que o aparelho faz" |
+
+---
+
+## 🔬 As Duas Peças Técnicas Já Prontas
+
+### 1. Validador de "Grammar" (Rust) — `ast_validator.rs`
+- **O que faz**: Garante que a "tradução" não quebre a lógica interna
+- **Inovação**: Detecta quando variáveis "se confundem" (sombreamento) e corrige automaticamente
+- **Segurança**: Limite matemático (Krajicek) impede traduções impossíveis
+
+### 2. Validador de "Geometria" (Python) — `hodge_automation.py`
+- **O que faz**: Verifica se a estrutura matemática do componente faz sentido
+- **Inovação**: Usa "tolerância inteligente" (1e-7) em vez de exigir perfeição impossível
+- **Robustez**: Funciona mesmo com imperfeições do hardware real
+
+---
+
+## 📊 Estado Atual (Outubro 2026)
+
+| Item | Status | O Que Significa |
+|------|--------|-----------------|
+| Fundação matemática | ✅ **Pronta** | Base teórica validada, testes passando |
+| Validador Rust | ✅ **Funcionando** | `cargo test` → tudo verde |
+| Validador Python | ✅ **Funcionando** | `python hodge_automation.py` → "Sucesso" |
+| Documentação técnica | ✅ **Completa** | Specs, guias, handoff para IAs |
+| **Motor principal (MutacoreEngine)** | 🟡 **Em desenvolvimento** | Próximo grande passo |
+| Integração REA real | 🟡 **Planejada** | Conectar sensores reais |
+| Interface visual (Volo-UI) | ⏳ **Futura** | Terminal adaptativo |
+
+---
+
+## 🗺️ Próximos 3 Passos Concretos
+
+1. **MutacoreEngine** (1-2 semanas)
+   - O "loop principal" que roda continuamente
+   - Lê ambiente → Adapta interface → Repete
+
+2. **Conexão REA Real** (2-3 semanas)
+   - Plugar sensores reais (syscalls, memória, sinais)
+   - Testar com hardware físico variado
+
+3. **Life-Harness** (3-4 semanas)
+   - Gerar "pontes" (bindings) Python/Julia automaticamente
+   - Isolar cada componente — falha de um não derruba outros
+
+---
+
+## 💰 Por Que Isso Importa (Valor de Negócio)
+
+| Benefício | Impacto |
+|-----------|---------|
+| **Zero downtime** ao adicionar hardware | Produção não para |
+| **Menos drivers customizados** | Economia engenharia (estimado 60-80% menos código glue) |
+| **Legado vive mais** | Sistemas antigos ganham interface moderna sem rewrite |
+| **Edge/IoT escalável** | Milhares de dispositivos heterogêneos, um só software |
+| **Defesa / Aeroespacial** | Adaptação em campo, ambientes hostis, sem rede |
+
+---
+
+## 🔒 Segurança & Propriedade
+
+- **Repositório privado** — pesquisa proprietária IA RESEARCH
+- **Nenhum dado sensível no código** — apenas lógica matemática
+- **Licença proprietária** — não é open source
+
+---
+
+## 📞 Como Acompanhar
+
+| Documento | Para Quem | O Que Contém |
+|-----------|-----------|--------------|
+| `docs/CONTINUITY.md` | Técnicos / IAs | Estado exato, decisões, roadmap |
+| `docs/DEVELOPMENT.md` | Desenvolvedores | Como contribuir, testar, padrões |
+| `docs/SYMBIOTA.md` | Arquitetos | Spec técnica completa |
+| `README.md` | Todos | Visão geral, como rodar |
+
+---
+
+## 🏷️ Glossário Rápido
+
+| Termo | Significado Simples |
+|-------|---------------------|
+| **REA** | Engenharia Reversa Automatizada — "olhar por dentro" do hardware |
+| **Isomorfismo Alfa** | Duas coisas têm mesma estrutura lógica, nomes diferentes |
+| **Krajicek** | Limite matemático de complexidade — "não invente demais" |
+| **Hodge** | Decomposição harmônica — separar sinal de ruído geometricamente |
+| **Life-Harness** | "Arreio de vida" — ponte viva que se adapta ao componente |
+| **Volo-UI** | Interface vôlo-adaptativa — muda forma conforme o hardware |
+| **Tail latency collapse** | Falha em cascata — um componente lento derruba tudo |
+
+---
+
+## ✨ Em Resumo Para Executivos
+
+> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. A base matemática está sólida (Rust + Python validados). O próximo marco é o motor principal rodando em tempo real. Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
+
+---
+
+**Contato técnico**: Ver `docs/CONTINUITY.md` para handoff detalhado entre equipes/IAs.

@@ -1,0 +1,78 @@
+name: 🐛 Bug Report
+description: Reporte um bug reproduzível
+title: "[BUG] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por reportar! Preencha o máximo de detalhes possível.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do Bug
+      description: O que acontece vs o que era esperado
+      placeholder: |
+        Ao rodar `cargo test`, o teste `test_alpha_isomorphism_shadowing_failure` falha...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Passos para Reproduzir
+      description: Passos mínimos para reproduzir o bug
+      placeholder: |
+        1. Clone o repo
+        2. `cd src/rust`
+        3. `cargo test test_alpha_isomorphism_shadowing_failure`
+        4. Observe falha...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente Afetado
+      options:
+        - Rust (origo-overlay / ast_validator)
+        - Python (hodge_automation)
+        - Docs
+        - CI/CD
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Sistema Operacional
+      placeholder: "Windows 11 / Ubuntu 22.04 / macOS 14"
+  - type: input
+    id: rust_version
+    attributes:
+      label: Versão Rust (se aplicável)
+      placeholder: "1.75.0"
+  - type: input
+    id: python_version
+    attributes:
+      label: Versão Python (se aplicável)
+      placeholder: "3.11.5"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Output de Erro
+      description: Cole o erro completo (use blocos de código)
+      render: text
+      placeholder: |
+        error[E0308]: mismatched types
+          --> src/rust/ast_validator.rs:45:13
+           |
+        45 |                 self.bindings_left.insert(l_var.clone(), v);
+           |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected...
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: Já verifiquei issues existentes (não é duplicata)
+          required: true
+        - label: É um bug reproduzível consistentemente
+          required: true

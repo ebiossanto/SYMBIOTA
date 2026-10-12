@@ -1,0 +1,22 @@
+# Cargo workspace para SYMBIOTA
+[workspace]
+members = [
+    "src/rust",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Proprietary"
+repository = "https://github.com/IA-RESEARCH/SYMBIOTA"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 0
+debug = true
