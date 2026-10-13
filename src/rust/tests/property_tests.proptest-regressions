@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc caf04451efcfce2497340dfbda16dbf5c0ac4a795f8f2a6c9435dbd55f8e85f9 # shrinks to ast = Variable("a"), extra = 1
+cc d63f7f1b4ae3b4f04b10eeaaef125624910e46b86b02458457ad0ec87e65cb4d # shrinks to ast = Application(Abstraction("a", Application(Variable("a"), Variable("f"))), Variable("a")), from = "a", to = "f"

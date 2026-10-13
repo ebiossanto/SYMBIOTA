@@ -53,6 +53,13 @@ fn arb_ast_fresh() -> impl Strategy<Value = AstNode> {
     })
 }
 
+/// Nome FRESCO (prefixo "_"), ausente de qualquer AST gerado por
+/// `arb_ast_fresh`. Frescor é essencial: renomear uma variável LIVRE para
+/// um nome já ligado provoca captura e a propriedade deixa de valer.
+fn fresh_name() -> impl Strategy<Value = String> {
+    "_[a-j]{1}".prop_map(|s| s.to_string())
+}
+
 /// Substitui todo nome de variável por um novo (renomeação uniforme).
 fn rename(node: &AstNode, from: &str, to: &str) -> AstNode {
     match node {
@@ -141,7 +148,7 @@ proptest! {
         ast1 in arb_ast_fresh(),
         ast2 in arb_ast_fresh(),
         from in "[a-j]{1}",
-        to in "[a-j]{1}",
+        to in fresh_name(),
     ) {
         let renamed1 = rename(&ast1, &from, &to);
         let renamed2 = rename(&ast2, &from, &to);
@@ -201,7 +208,7 @@ proptest! {
 // ------------------------------------------------------------
 proptest! {
     #[test]
-    fn prop_free_variables_must_correspond(ast in arb_ast(), from in "[a-j]{1}", to in "[a-j]{1}") {
+    fn prop_free_variables_must_correspond(ast in arb_ast(), from in "[a-j]{1}", to in fresh_name()) {
         let mut bound = Vec::new();
         let mut free_before = Vec::new();
         free_variables(&ast, &mut bound, &mut free_before);

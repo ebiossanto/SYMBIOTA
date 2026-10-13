@@ -55,6 +55,15 @@ jobs:
         run: pytest --cov=. --cov-fail-under=80 --cov-report=xml --cov-report=term-missing
         working-directory: ./src/python
 
+      - name: Hardware sensor (backend real)
+        run: python demo_hardware_sensor.py
+        working-directory: ./src/python
+
+      - name: ETW availability report (runners Windows são admin)
+        if: runner.os == 'Windows'
+        run: python -c "import json; from hardware_sensor import describe_environment; print(json.dumps(describe_environment(), indent=1))"
+        working-directory: ./src/python
+
       - name: Latency budget (Fase 4)
         run: python benchmarks.py --iterations 100 --budget 10.0
         working-directory: ./src/python

@@ -44,6 +44,22 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
+### Python: `hardware_sensor.py` — Sensor de HARDWARE REAL
+Leitura efetiva do sistema operacional (não simulação).
+
+- **T0 (sem privilégio, validado)**: `psapi.GetProcessMemoryInfo`, `GetProcessTimes`, `GetProcessIoCounters`, `VirtualQueryEx` (Windows) · `/proc/{stat,statm,io,maps}` (Linux)
+- **Tiers superiores**: ETW (admin), eBPF (root), strace — detectados por **tentativa real**, com o motivo exato quando indisponíveis
+- Sinais = deltas reais quantizados (memória/tempo/falhas/IO); a entropia reflete a atividade real do processo
+- `memory_signature` = SHA-256 do mapa de memória real
+- Demo: `python demo_hardware_sensor.py`
+
+```python
+from hardware_sensor import HardwareReaInterceptor, describe_environment
+print(describe_environment())          # o que esta máquina realmente suporta
+
+sensor = HardwareReaInterceptor(target_pid=os.getpid())   # observação de processo real
+```
+
 ### Python: `runtime_adaptation.py` — Camada 3 (Interface Harness)
 Gera **bindings dinâmicos** que falam a linguagem nativa do componente.
 
@@ -94,7 +110,8 @@ python chaos.py --iterations 200
 ```
 [Sensor Layer]      [Núcleo Abstrato]     [Interface Harness]      [Volo-UI]
 REA (simulado/MCP) → MutacoreEngine      → RuntimeAdaptationEngine → Terminal
-   ReaStream          InterfaceContract     binding Python/Julia     adaptativo
+   ou HARDWARE REAL                        + sandbox isolado        adaptativo
+   ReaStream          InterfaceContract     binding Python/Julia
    (schema)           + sandbox isolado     + circuit breaker
 ```
 
@@ -157,8 +174,9 @@ cargo test    # 49 testes (27 unit + 11 integração + 11 property-based)
 ### Validar Python
 ```bash
 cd src/python
-python -m pytest tests/       # 349 testes
+python -m pytest tests/       # 360 testes
 python hodge_automation.py    # "Sucesso" (exit 0)
+python demo_hardware_sensor.py # leitura real de hardware
 python benchmarks.py          # orçamento de latência p95 < 10ms
 python chaos.py               # 0 violações de invariante
 ```
@@ -244,6 +262,8 @@ SYMBIOTA/
 │   └── python/
 │       ├── mutacore_engine.py    # Núcleo: loop homeostático (Camada 2)
 │       ├── rea_interceptor.py    # Camada 1: Sensor Layer (REA)
+│       ├── hardware_sensor.py    # Camada 1: Sensor de HARDWARE REAL (psapi/procfs/ETW)
+│       ├── demo_hardware_sensor.py # Demo de leitura real
 │       ├── mcp_client.py         # Cliente MCP (servidor REA externo)
 │       ├── fake_rea_server.py    # Servidor REA de referência (executável)
 │       ├── runtime_adaptation.py # Camada 3: bindings dinâmicos

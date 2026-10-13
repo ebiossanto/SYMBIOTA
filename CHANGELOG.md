@@ -14,6 +14,29 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.7.0] - 2026-10-13
+
+### Adicionado
+- **Python**: sensor de hardware real (`hardware_sensor.py`) — substitui o sensor simulado
+  - T0 `PROCESS_METRICS`: `psapi.GetProcessMemoryInfo`, `kernel32.GetProcessTimes`,
+    `GetProcessIoCounters`, `VirtualQueryEx` (Windows); `/proc/{stat,statm,io,maps}` (Linux)
+  - Tiers T1/T2/T3: ETW, eBPF, strace — com **detecção por tentativa real**
+  - `HardwareReaInterceptor`: janelas de amostragem real → sinais por deltas quantizados
+  - `probe_capabilities()` / `describe_environment()`: relatório honesto do ambiente
+  - Assinatura de memória = SHA-256 do mapa real do processo
+  - 32 testes + demo `demo_hardware_sensor.py` (prova de leitura real)
+- **CI**: execução do sensor real e relatório de disponibilidade ETW em `windows-latest`
+  (runners rodam como administrador)
+
+### Corrigido
+- `VirtualQueryEx`: avanço incorreto por região (regiões `MEM_FREE` de terabytes travavam o
+  scan) e struct/argtypes explícitos — agora lê 256 regiões / 172 MB reais
+- `process_name()` falhava após `stop()` (handle já fechado) — nome cacheado na abertura
+- `probe_capabilities()` assumia "admin ⇒ ETW disponível"; agora **abre uma sessão real** e
+  propaga o `WinError` original
+- Cache da sonda ETW perdia o motivo da falha (mensagem genérica)
+- Rótulos de `syscalls` honestos: contadores do kernel (`read_ops:573`), nunca nomes inventados
+
 ## [0.6.0] - 2026-10-13
 
 ### Adicionado

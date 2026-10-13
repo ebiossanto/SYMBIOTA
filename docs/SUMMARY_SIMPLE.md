@@ -57,9 +57,10 @@ Imagine um **tradutor universal instantâneo**:
 
 | Item | Status | O Que Significa |
 |------|--------|-----------------|
-| Fundação matemática | ✅ **Pronta** | Base teórica validada, **377 testes** passando (49 Rust + 328 Python) |
+| Fundação matemática | ✅ **Pronta** | Base teórica validada, **409 testes** passando (49 Rust + 360 Python) |
 | **Motor principal (MutacoreEngine)** | ✅ **PRONTO** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
 | **Sensor REA (interceptação)** | ✅ **PRONTO** | Captura sinais/comandos do componente e alimenta o motor automaticamente |
+| **Leitura de hardware real** | ✅ **PRONTO** | Mede de verdade memória, tempo de CPU, falhas de página e I/O do processo |
 | **Comunicação com servidor REA externo (MCP)** | ✅ **PRONTO** | Conecta a fontes de sinais externas (stdio ou TCP) com sessão isolada |
 | **Bindings que se adaptam sozinhos** | ✅ **PRONTO** | Gera a "ponte" de comunicação no formato que o componente entende |
 | **Isolamento contra efeito dominó** | ✅ **PRONTO** | Componente com falha é isolado e reiniciado; os outros seguem funcionando |
@@ -81,15 +82,15 @@ O sensor "ouve" um componente novo (sinais, comandos de sistema), o motor escolh
 
 ## 🗺️ Próximos 3 Passos Concretos
 
-1. **Bindings de hardware real** (Fase 3, 3-4 semanas)
-   - Trocar o sensor simulado por leitura real de hardware (Windows ETW / Linux eBPF)
-   - Testar em máquina real com sensores, GPUs e barramentos legados
+1. **ETW em profundidade** (Fase 3, 2-3 semanas)
+   - Rastreamento de chamadas de sistema com nomes reais (admin + Windows)
+   - Validar em CI, onde há permissão administrativa
 
-2. **Publicação da documentação automática** (Fase 4, 1 semana)
+2. **Suporte a hardware físico** (Fase 3, 3-4 semanas)
+   - Monitorar sensores, GPUs e barramentos reais em campo
+
+3. **Publicação da documentação automática** (Fase 4, 1 semana)
    - Documentação gerada (`cargo doc` + `pdoc`) publicada a cada versão
-
-3. **Persistência de estado** (dívida técnica, 1 semana)
-   - Gravar o contrato ativo para sobreviver a reinicializações
 
 ---
 
@@ -140,7 +141,7 @@ O sensor "ouve" um componente novo (sinais, comandos de sistema), o motor escolh
 
 ## ✨ Em Resumo Para Executivos
 
-> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. **As 4 fases do projeto estão completas**: o pipeline funciona ponta a ponta com 377 testes automatizados — o sensor captura sinais, o motor escolhe o protocolo certo, gera a ponte que fala a língua do componente, isola falhas e desenha a interface no terminal. Medições mostram que a adaptação inteira leva ~1,3 ms (8x mais rápido que o limite de 10 ms) e que nenhuma falha escapa para o sistema. Próximo marco: ligar em hardware real. Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
+> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. **As 4 fases do projeto estão completas** e o sensor agora lê **hardware de verdade**: mede memória, tempo de CPU, falhas de página e operações de I/O do processo, no próprio sistema operacional — sem depender de simulação. O pipeline inteiro leva ~1,3 ms e nenhuma falha escapa para o sistema. Próximo marco: rastreamento profundo de chamadas de sistema (ETW) validado em CI. Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
 
 ---
 
