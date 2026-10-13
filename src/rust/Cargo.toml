@@ -12,3 +12,6 @@ repository = "https://github.com/ebiossanto/SYMBIOTA"
 [lib]
 name = "origo_overlay"
 path = "ast_validator.rs"
+
+[dev-dependencies]
+proptest = "1"

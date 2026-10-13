@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Mapping, Optional, Sequence, Union
+from typing import Any, AsyncIterator, Callable, Mapping, Optional, Sequence, Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -119,19 +119,26 @@ class InterfaceContract:
 
 @dataclass
 class ActiveHarness:
-    """Harness instanciado para um componente (placeholder do Life-Harness).
+    """Harness instanciado para um componente.
 
-    NOTA: A geração dinâmica de bindings é tarefa da Fase 3
-    (RuntimeAdaptationEngine). Este stub existe para exercitar o
-    isolamento lógico e o ciclo de vida dentro do loop homeostático.
+    `artifact` carrega o binding dinâmico gerado pelo
+    RuntimeAdaptationEngine (Camada 3). Tipado como `Any` para evitar
+    dependência circular entre mutacore_engine e runtime_adaptation —
+    o contrato é duck-typing: qualquer binding com `source`/`methods`.
     """
 
     harness_id: str
     contract: InterfaceContract
     status: str = "spawning"
+    artifact: Optional[Any] = None
 
     def close(self) -> None:
         self.status = "closed"
+        if self.artifact is not None and hasattr(self.artifact, "close"):
+            try:
+                self.artifact.close()
+            except Exception:
+                logger.warning("[MUTACORE] falha ao fechar artifact do harness %s", self.harness_id)
         logger.debug("harness %s fechado", self.harness_id)
 
 
@@ -150,6 +157,7 @@ class MutacoreEngine:
         self,
         state_space_dimension: int = DEFAULT_STATE_SPACE_DIMENSION,
         entropy_threshold: float = ENTROPY_COMPLEXITY_THRESHOLD,
+        harness_factory: Optional[Callable[[InterfaceContract], ActiveHarness]] = None,
     ) -> None:
         if state_space_dimension < 1:
             raise ValueError(
@@ -158,6 +166,7 @@ class MutacoreEngine:
         self.state_space_dimension: int = state_space_dimension
         self.entropy_threshold: float = entropy_threshold
         self.active_interface_contract: Optional[InterfaceContract] = None
+        self._harness_factory = harness_factory
         self._harness_counter: int = 0
         self._lock = asyncio.Lock()
 
@@ -266,20 +275,44 @@ class MutacoreEngine:
     def spawn_harness(self, contract: InterfaceContract) -> ActiveHarness:
         """Instancia um harness isolado para o contrato ativo.
 
+        Se `harness_factory` foi injetado (ex.: RuntimeAdaptationEngine),
+        o harness carrega o binding dinâmico gerado (Camada 3).
+
         O harness é logicamente isolado: falhas aqui NÃO devem
         propagar para o núcleo MUTACORE (tratado no loop).
         """
+        if self._harness_factory is not None:
+            try:
+                produced = self._harness_factory(contract)
+            except Exception:
+                logger.exception("[MUTACORE] factory de harness falhou")
+                raise
+            self._harness_counter += 1
+            harness = self._finalize_harness(produced, contract)
+            logger.info(
+                "[MUTACORE] Harness %s ativo (protocolo=%s, artifact=%s)",
+                harness.harness_id,
+                contract.protocol,
+                type(harness.artifact).__name__ if harness.artifact else "nenhum",
+            )
+            return harness
+
         self._harness_counter += 1
-        harness = ActiveHarness(
-            harness_id=f"harness-{self._harness_counter:04d}",
-            contract=contract,
-        )
-        harness.status = "active"
+        harness = self._finalize_harness(ActiveHarness(harness_id="", contract=contract), contract)
         logger.info(
             "[MUTACORE] Harness %s ativo (protocolo=%s)",
             harness.harness_id,
             contract.protocol,
         )
+        return harness
+
+    def _finalize_harness(
+        self, harness: ActiveHarness, contract: InterfaceContract
+    ) -> ActiveHarness:
+        """Normaliza harness produzido (interno ou por factory)."""
+        harness.harness_id = f"harness-{self._harness_counter:04d}"
+        harness.contract = contract
+        harness.status = "active"
         return harness
 
     # --------------------------------------------------------

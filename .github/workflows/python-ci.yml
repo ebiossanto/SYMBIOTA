@@ -55,6 +55,14 @@ jobs:
         run: pytest --cov=. --cov-fail-under=80 --cov-report=xml --cov-report=term-missing
         working-directory: ./src/python
 
+      - name: Latency budget (Fase 4)
+        run: python benchmarks.py --iterations 100 --budget 10.0
+        working-directory: ./src/python
+
+      - name: Chaos campaign (Fase 4)
+        run: python chaos.py --iterations 150 --seed 42
+        working-directory: ./src/python
+
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:

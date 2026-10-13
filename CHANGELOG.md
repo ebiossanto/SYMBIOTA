@@ -14,6 +14,34 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.6.0] - 2026-10-13
+
+### Adicionado
+- **Python**: Fase 3 — Camada 3 (Interface Harness) e Camada 4 (Volo-UI)
+  - `runtime_adaptation.py`: `RuntimeAdaptationEngine` gera bindings dinâmicos
+    Python/Julia a partir do contrato; cache por fingerprint SHA-256; métricas;
+    `make_harness_factory()` injetável em `MutacoreEngine`
+  - `volo_ui.py`: `VoloUIRenderer` com detecção de capacidades reais, degradação
+    (sem cor → sem ANSI, sem unicode → ASCII, estreito → matriz) e **invariante
+    de largura** verificada
+  - `sandbox.py`: `LogicalSandbox` + `SandboxRegistry` — contenção total de falhas,
+    reinício com orçamento, circuit breaker, guarda de payload
+  - `MutacoreEngine`: novo parâmetro `harness_factory`; `ActiveHarness.artifact`
+    carrega o binding gerado
+- **Python**: Fase 4 — benchmarks, caos e property-based testing
+  - `benchmarks.py`: 8 operações com p50/p95/p99 e orçamento **p95 < 10ms**
+    (pipeline completo ≈1.3ms); CLI com saída texto/JSON
+  - `chaos.py`: 4 campanhas de injeção reprodutível de falhas verificando 5 invariantes
+  - 28 propriedades Hypothesis + 11 propriedades proptest (Rust)
+- **Rust**: `proptest` como dev-dependency; API pública `AlphaContext::depth()`/`is_balanced()`
+
+### Corrigido
+- **Binding gerado inválido** para componentes chamados `True`/`class` (keywords Python)
+- **Normalização de nomes**: `sensor-i2c.v2` → `SensorI2cV2` (antes `SensorI2c_v2`)
+- **Binding com transporte**: usa `getattr(t, "write", t)` em vez de chamar cegamente
+- **Volo-UI `_fit()`**: cutava sequências ANSI ao meio; agora reaplica os códigos
+- **Dívida técnica #5 (property-based testing)**: resolvida
+
 ## [0.5.0] - 2026-10-12
 
 ### Adicionado

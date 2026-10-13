@@ -31,6 +31,16 @@ impl AlphaContext {
         }
     }
 
+    /// Profundidade atual de aninhamento (0 = contexto equilibrado).
+    pub fn depth(&self) -> usize {
+        self.depth
+    }
+
+    /// `true` quando não há escopos abertos — invariante de rebobinamento.
+    pub fn is_balanced(&self) -> bool {
+        self.depth == 0 && self.bindings_left.is_empty() && self.bindings_right.is_empty()
+    }
+
     pub fn check_alpha_isomorphism(&mut self, left: &AstNode, right: &AstNode) -> bool {
         match (left, right) {
             (AstNode::Constant(l), AstNode::Constant(r)) => l == r,

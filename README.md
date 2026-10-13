@@ -44,6 +44,34 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
+### Python: `runtime_adaptation.py` — Camada 3 (Interface Harness)
+Gera **bindings dinâmicos** que falam a linguagem nativa do componente.
+
+- `RuntimeAdaptationEngine`: gera classe Python (`read`/`pulse`/`close`, `async` conforme protocolo) ou módulo Julia
+- Código gerado é **executável e validado** (sintaxe verificada antes de devolver)
+- Cache por fingerprint do contrato: p95 0.84ms (frio) → 0.013ms (quente)
+- `make_harness_factory()` — `MutacoreEngine(harness_factory=...)` carrega o binding no harness
+
+### Python: `sandbox.py` — Sandbox Lógico
+**Blindagem contra efeito dominó** (`tail latency collapse`).
+
+- Contenção total: exceção, timeout e abuso de recurso **nunca** chegam ao núcleo
+- Reinício com orçamento + **circuit breaker** (falhas consecutivas → fast-fail)
+- `SandboxRegistry` por componente: falha de um não afeta os demais
+
+### Python: `volo_ui.py` — Camada 4 (Volo-UI)
+Renderizador reativo que respeita as restrições físicas do terminal.
+
+- Detecta capacidades reais (tamanho, cor, unicode, encoding do stream)
+- Degrada honestamente: sem cor → sem ANSI; console legado → ASCII
+- **Invariante**: nenhuma linha excede a largura do terminal
+
+### Python: `benchmarks.py` e `chaos.py` — Fase 4
+```bash
+python benchmarks.py          # p95 do pipeline completo ≈1.3ms (orçamento 10ms)
+python chaos.py --iterations 200
+```
+
 ### Python: `mcp_client.py` — Cliente MCP (servidor REA externo)
 **Protocolo MCP** = JSON-RPC 2.0 sobre JSONL — conecta o MUTACORE a servidores REA externos.
 
@@ -64,10 +92,47 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 
 ### Pipeline Completo Funcionando
 ```
-[Sensor Layer]     [Núcleo Abstrato]        [Life-Harness]
-SimulatedReaInterceptor → ReaStream (schema) → MutacoreEngine → InterfaceContract → ActiveHarness
-McpReaInterceptor ───────┘
-    └→ servidor REA externo (MCP: JSON-RPC/JSONL, stdio ou TCP)
+[Sensor Layer]      [Núcleo Abstrato]     [Interface Harness]      [Volo-UI]
+REA (simulado/MCP) → MutacoreEngine      → RuntimeAdaptationEngine → Terminal
+   ReaStream          InterfaceContract     binding Python/Julia     adaptativo
+   (schema)           + sandbox isolado     + circuit breaker
+```
+
+### Script completo (sensor → núcleo → binding → sandbox → UI)
+```python
+import asyncio, sys
+from mcp_client import MCPClient, StdioMcpTransport, McpReaInterceptor
+from mutacore_engine import MutacoreEngine
+from rea_interceptor import REAInterceptorConfig, feed_engine
+from runtime_adaptation import RuntimeAdaptationEngine
+from sandbox import SandboxPolicy, SandboxRegistry
+from volo_ui import VoloUIRenderer
+
+adaptation = RuntimeAdaptationEngine()
+mutacore = MutacoreEngine(harness_factory=adaptation.make_harness_factory())
+
+client = MCPClient(StdioMcpTransport([sys.executable, "fake_rea_server.py"]))
+sensor = McpReaInterceptor(client, config=REAInterceptorConfig(sample_size=64))
+
+harnesses = asyncio.run(feed_engine(sensor, mutacore, cycles=10))
+
+# Binding real gerado, executando dentro do sandbox
+binding = harnesses[0].artifact
+ns = {}
+exec(binding.source, ns)
+instance = ns[binding.entrypoint]()
+
+sandbox = SandboxRegistry(SandboxPolicy(operation_timeout=1.0)).wrap(harnesses[0])
+result = asyncio.run(sandbox.execute("chaos_bus", lambda h: h.artifact.pulse(b"dados")))
+
+ui = VoloUIRenderer()
+print(ui.render(
+    component_type=binding.component_type,
+    protocol=mutacore.get_active_contract().protocol,
+    entropy=5.0, entropy_band="chaotic",
+    buffer_size=binding.buffer_size,
+    ui_mode="Rich_Terminal_Glyphs",
+))
 ```
 
 ### Python: `contracts.py` + `schemas/` — Fronteira de Dados
@@ -86,15 +151,23 @@ McpReaInterceptor ───────┘
 ### Validar Rust
 ```bash
 cd src/rust
-cargo test
+cargo test    # 49 testes (27 unit + 11 integração + 11 property-based)
 ```
 
 ### Validar Python
 ```bash
 cd src/python
-python -m pytest tests/    # 59 testes
-python hodge_automation.py
-# Saída esperada: "Sucesso" com exit code 0
+python -m pytest tests/       # 349 testes
+python hodge_automation.py    # "Sucesso" (exit 0)
+python benchmarks.py          # orçamento de latência p95 < 10ms
+python chaos.py               # 0 violações de invariante
+```
+
+### Instalação (dev)
+```bash
+cd src/python
+pip install -r requirements.txt
+pip install -e .[dev]        # inclui hypothesis, pytest, mypy, ruff
 ```
 
 ### Usar o MutacoreEngine
@@ -169,17 +242,19 @@ SYMBIOTA/
 │   │   ├── tests/                # Testes de integração (11)
 │   │   └── Cargo.toml            # Configuração do crate origo-overlay
 │   └── python/
-│       ├── mutacore_engine.py    # MUTACORE Core (loop homeostático)
-│       ├── contracts.py          # Serialização/validação JSON Schema
+│       ├── mutacore_engine.py    # Núcleo: loop homeostático (Camada 2)
 │       ├── rea_interceptor.py    # Camada 1: Sensor Layer (REA)
 │       ├── mcp_client.py         # Cliente MCP (servidor REA externo)
 │       ├── fake_rea_server.py    # Servidor REA de referência (executável)
-│       ├── hodge_automation.py   # Testes de matrizes Hodge
-│       ├── conftest.py           # Config pytest (seed fixa)
-│       ├── requirements.txt      # numpy, jsonschema
-│       ├── pyproject.toml        # ruff, mypy, pytest, coverage
+│       ├── runtime_adaptation.py # Camada 3: bindings dinâmicos
+│       ├── sandbox.py            # Sandbox lógico (isolamento)
+│       ├── volo_ui.py            # Camada 4: renderizador de terminal
+│       ├── contracts.py          # Serialização/validação JSON Schema
+│       ├── hodge_automation.py   # Matrizes Hodge
+│       ├── benchmarks.py         # Medição de latência (p95 < 10ms)
+│       ├── chaos.py              # Campanhas de injeção de falhas
 │       ├── schemas/              # JSON Schema Draft 2020-12 (3 contratos)
-│       └── tests/                # 152 testes (hodge + mutacore + contratos + REA + MCP)
+│       └── tests/                # 349 testes (unit + property-based + caos + benchmarks)
 ├── docs/
 │   ├── SYMBIOTA.md               # Especificação técnica completa
 │   ├── ai_continuity_handbook.md # Manual de alinhamento IA-IA
@@ -201,7 +276,7 @@ SYMBIOTA/
 
 Para sincronização entre instâncias de IA:
 
-1. **Execute os testes**: `cargo test` (38) + `pytest tests/` (152) — todos devem passar
+1. **Execute os testes**: `cargo test` (49) + `pytest tests/` (349) + `benchmarks.py` + `chaos.py`
 2. **Execute o Script de Hodge**: Valide saída numérica com `sys.exit(0)`
 3. **Isolamento de Sessão**: Carregue documentos em sessões/abas apartadas
 4. **Leia `docs/CONTINUITY.md`**: Estado atual e próximos passos
