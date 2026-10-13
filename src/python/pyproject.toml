@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "symbiota-mutacore"
-version = "0.6.0"
+version = "0.8.0"
 description = "MUTACORE (Volo-Adaptive Engine) — núcleo homeostático, contratos JSON Schema e automação de matrizes de Hodge"
 readme = "README.md"
 license = {text = "Proprietary"}
@@ -45,6 +45,7 @@ py-modules = [
     "chaos",
     "contracts",
     "demo_hardware_sensor",
+    "etw_consumer",
     "fake_rea_server",
     "hardware_sensor",
     "hodge_automation",

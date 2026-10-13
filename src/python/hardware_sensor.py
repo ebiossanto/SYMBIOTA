@@ -787,8 +787,29 @@ class HardwareReaInterceptor(REAInterceptor):
             return "/proc/<pid>/io (contadores syscr/syscw)"
         etw_ok, etw_reason = _etw_runtime_available()
         if etw_ok:
-            return "ETW (nomes reais)"
+            return "ETW (nomes reais de imagem/API via ProcessTrace)"
         return f"GetProcessIoCounters (contadores) — ETW: {etw_reason}"
+
+    def _etw_image_names(self) -> Optional[list[str]]:
+        """Nomes reais via ETW, ou None quando indisponível.
+
+        Isola a falha: qualquer erro de ETW (sem admin, sem infra, sem
+        eventos) devolve None e o chamador usa os contadores do kernel.
+        """
+        if self.config.etw_duration_ms <= 0:
+            return None
+        try:
+            from etw_consumer import capture_syscall_names
+
+            return capture_syscall_names(
+                target_pid=self.target_pid, duration_ms=self.config.etw_duration_ms
+            )
+        except REAInterceptionError as exc:
+            logger.debug("ETW indisponível (%s) — usando contadores", exc)
+            return None
+        except Exception as exc:  # pragma: no cover — nunca deve escapar
+            logger.debug("falha inesperada no ETW: %s", exc)
+            return None
 
     # --------------------------------------------------------
     # Captura
@@ -852,23 +873,35 @@ class HardwareReaInterceptor(REAInterceptor):
         return level
 
     def _syscall_footprint(self) -> list[str]:
-        """Pegada de operações — rotulada honestamente conforme a fonte."""
+        """Pegada de operações — nomes reais (ETW/strace) ou contadores.
+
+        Honestidade: quando não há captura nome-a-nome disponível, os
+        valores são contadores do kernel rotulados como tal.
+        """
         if not self.enrich_with_syscalls:
             return []
 
+        if sys.platform.startswith("linux"):
+            if _tool_exists("strace"):
+                try:
+                    names = capture_syscalls_with_strace(self.target_pid)
+                    if names:
+                        return sorted(set(names))
+                except REAInterceptionError as exc:
+                    logger.debug("strace indisponível (%s) — usando /proc/io", exc)
+
+        if sys.platform == "win32":
+            images = self._etw_image_names()
+            if images:
+                # Nomes REAIS de imagem/API observados pelo kernel
+                return sorted(set(images))
+
         sample = self._previous or self._sampler.sample()
-        if sys.platform.startswith("linux") and _tool_exists("strace"):
-            try:
-                names = capture_syscalls_with_strace(self.target_pid)
-                if names:
-                    return sorted(set(names))
-            except REAInterceptionError as exc:
-                logger.debug("strace indisponível (%s) — usando /proc/io", exc)
+        if sys.platform.startswith("linux"):
             return [
                 f"read_syscalls:{sample.io_read_ops}",
                 f"write_syscalls:{sample.io_write_ops}",
             ]
-
         return [
             f"read_ops:{sample.io_read_ops}",
             f"write_ops:{sample.io_write_ops}",

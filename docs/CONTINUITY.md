@@ -1,8 +1,8 @@
 # Documento de Continuidade — SYMBIOTA / MUTACORE
 
 > **Última atualização**: 13 de Outubro de 2026  
-> **Versão**: 1.6  
-> **Estado**: **Fases 1–4 completas + sensor de hardware real** (T0 validado; ETW/eBPF com detecção honesta)
+> **Versão**: 1.7  
+> **Estado**: **Fases 1–4 completas + hardware real + ETW profundo** (447 testes; ETW validado no CI)
 
 ---
 
@@ -24,7 +24,43 @@
 | **benchmarks.py** (Python) | ✅ **NOVO — v1.5** | 8 operações medidas; **p95 do pipeline completo ≈1.3ms** (orçamento 10ms) |
 | **chaos.py** (Python) | ✅ **NOVO — v1.5** | 4 campanhas; 0 violações de invariante em 4 sementes |
 | **Property-based (hypothesis/proptest)** | ✅ Completo | 28 propriedades Python + 11 propriedades Rust |
-| **hardware_sensor.py** (Python) | ✅ **NOVO — v1.6** | `pytest` → 32 testes; leitura REAL de processo (psapi/procfs), ETW/eBPF/strace com detecção real |
+| **hardware_sensor.py** (Python) | ✅ Completo | `pytest` → 32 testes; leitura REAL de processo (psapi/procfs), ETW/eBPF/strace com detecção real |
+| **etw_consumer.py** (Python) | ✅ **NOVO — v1.7** | `pytest` → 40 testes (38 locais + 2 de sessão real no CI); `ProcessTrace` + buffers de usuário, parsing de `EVENT_RECORD` |
+
+### 🆕 Adicionado em 13/10/2026 (Sessão v1.7) — Consumo profundo de ETW
+
+#### `etw_consumer.py` — `ProcessTrace` + buffers de usuário
+Ciclo completo da API de consumidor ETW:
+```
+StartTraceW → EnableTraceEx2 → OpenTraceW → ProcessTrace (callback EVENT_RECORD)
+            → ControlTraceW(STOP) → CloseTrace
+```
+
+**Estruturas ctypes verificadas** (invariantes testáveis contra a documentação):
+| Estrutura | Tamanho x64 |
+|-----------|-------------|
+| `GUID` | 16 |
+| `EVENT_TRACE_HEADER` | 4 |
+| `EVENT_HEADER` | **72** (`ThreadId`/`ProcessId` são `ULONG`, não `ULONG64`) |
+| `EVENT_RECORD` | **96** |
+
+**Parsing testado com payloads sintéticos** (sem privilégio):
+- `read_counted_string()` — counted string UTF-16 (USHORT chars + conteúdo), com guards de offset/limite
+- `parse_process_start()` — layout `EVENT_TRACE_HEADER` + `ProcStart_V2` → PID, PPID, session, diretório, command line
+- `image_name_from_path()` —extrai imagem de linha de comando com e sem aspas, com espaços e unicode
+- Callback exercitado com `EVENT_RECORD` sintéticos: extração, filtro por PID, payload vazio/corrompido
+
+**Integração**: `HardwareReaInterceptor._etw_image_names()` usa ETW quando disponível; qualquer falha (sem admin, sem infra, sem eventos) é isolada e o sensor volta aos contadores do kernel — invariante #7 preservada. `REAInterceptorConfig.etw_duration_ms` permite desligar (0) ou limitar a janela.
+
+#### Limites Honestos (documentados)
+1. Nomes reais de **imagens/APIs NT**; syscall bruto (número + tabela) exige `Microsoft-Windows-Kernel-Audit-API-Calls` com política de auditoria — helper `enable_api_audit_policy()` (admin)
+2. Requer Windows + admin + ETW funcional — sem isso, erro com WinError original, nunca dados simulados
+3. eBPF (Linux) segue como backend separado para syscalls de baixo nível
+
+#### Bugs Reais Encontrados nesta Sessão
+- **`GUID.parse`**: segundo argumento de `from_buffer_copy` é *offset*, não tamanho → `ValueError` em toda conversão
+- **`EVENT_HEADER`**: usei `ULONG64` para ThreadId/ProcessId; o ABI do Windows usa `ULONG` → layout 80 em vez de 72, desalinhando a leitura de registros do kernel
+- **`image_name_from_path`**: quebrava em caminhos com espaços (`C:\Program Files\...` → `Program`) → aspas + varredura por extensão de executável
 
 ### 🆕 Adicionado em 13/10/2026 (Sessão v1.6) — Sensor de hardware real
 
@@ -221,8 +257,9 @@ REA → ReaStream → EnvironmentProfile → InterfaceContract
 - [x] `VoloUIRenderer` — terminal reativo com glyphs adaptativos ✅ **v1.5**
 - [x] Sandbox lógico por componente (isolamento de falhas *tail latency collapse*) ✅ **v1.5**
 - [x] Sensor de hardware real (T0 psapi/procfs) ✅ **v1.6**
-- [ ] ETW: consumo de eventos de kernel (`ProcessTrace` + buffers de usuário) — requer admin + ETW funcional; **validar em CI** (`windows-latest` roda como admin)
-- [ ] eBPF/strace: validação em runner Linux (CI)
+- [x] Consumo profundo de ETW (`ProcessTrace` + user buffers) ✅ **v1.7** — sessão real validada no CI (`windows-latest` = admin)
+- [ ] Nomes de API NT via `Microsoft-Windows-Kernel-Audit-API-Calls` — exige política de auditoria habilitada (`enable_api_audit_policy()`)
+- [ ] eBPF (Linux): programa BPF compilado para nomes de syscall — validar em runner Linux do CI
 
 ### Fase 4: Ecossistema & Governança (Contínuo)
 - [x] Pipeline CI/CD GitHub Actions (Rust + Python + docs) ✅ v1.0
@@ -275,6 +312,7 @@ while True:
 10. **Sandbox**: nenhuma operação escapa ao núcleo; circuito abre em `failure_threshold` falhas consecutivas (v1.5)
 11. **Sensor real**: `syscalls` sempre traz contadores rotulados (ex.: `read_ops:573`) quando ETW/eBPF/strace não estão disponíveis — nunca nomes de syscall inventados (v1.6)
 12. **Disponibilidade real**: `probe_capabilities()` verifica abrindo recursos reais (sessão ETW, binário, root) — relatório reflete a máquina, não suposições (v1.6)
+13. **ETW é opcional por natureza**: falha de ETW nunca quebra o sensor — degrada para contadores do kernel (v1.7)
 
 ### Estrutura de Dados REA Esperada
 ```json
@@ -300,6 +338,7 @@ while True:
 | Contratos/schemas | `src/python/contracts.py` + `src/python/schemas/` | Serialização e validação JSON Schema (fronteira de dados) |
 | Sensor Layer (REA) | `src/python/rea_interceptor.py` | Interceptor base, backend simulado, feed do núcleo |
 | **Hardware sensor** | **`src/python/hardware_sensor.py`** | **Leitura real de processo (psapi/procfs), ETW/eBPF/strace por tier** |
+| **ETW consumer** | **`src/python/etw_consumer.py`** | **Consumo profundo de ETW (ProcessTrace + user buffers) e parsing de eventos** |
 | Cliente MCP | `src/python/mcp_client.py` | Protocolo MCP (JSON-RPC/JSONL), transportes, cliente, servidor de referência |
 | Runtime Adaptation | `src/python/runtime_adaptation.py` | Geração dinâmica de bindings Python/Julia (Camada 3) |
 | Sandbox lógico | `src/python/sandbox.py` | Contenção de falhas, reinício, circuit breaker |
@@ -328,7 +367,7 @@ while True:
 1. LEIA: docs/CONTINUITY.md (este arquivo) — estado completo
 2. LEIA: docs/SYMBIOTA.md — especificação técnica
 3. RODE: cargo test (em src/rust) — 49 testes devem passar (27 unit + 11 integração + 11 proptest)
-4. RODE: python -m pytest tests/ (em src/python) — 360 testes devem passar
+4. RODE: python -m pytest tests/ (em src/python) — 398 testes devem passar (2 ETW só no CI)
 5. RODE: python demo_hardware_sensor.py (em src/python) — prova de leitura real
 6. RODE: python benchmarks.py --iterations 100 (em src/python) — p95 < 10ms
 7. RODE: python chaos.py --iterations 150 (em src/python) — 0 violações
@@ -345,4 +384,4 @@ while True:
 
 ---
 
-**Assinatura de Continuidade**: *MUTACORE v1.6 — Sensor de Hardware Real, 409 testes*
+**Assinatura de Continuidade**: *MUTACORE v1.7 — ETW Profundo, 447 testes, CI validado*

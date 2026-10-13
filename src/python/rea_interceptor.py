@@ -61,6 +61,8 @@ class REAInterceptorConfig:
     """Validar cada stream produzido contra rea_stream.schema.json."""
     max_consecutive_failures: int = 3
     """Falhas consecutivas toleradas antes de encerrar o stream."""
+    etw_duration_ms: int = 150
+    """Janela de captura ETW (0 desabilita o enriquecimento por ETW)."""
 
     def __post_init__(self) -> None:
         if self.sample_size < 1:
@@ -68,6 +70,10 @@ class REAInterceptorConfig:
         if self.max_consecutive_failures < 1:
             raise ValueError(
                 f"max_consecutive_failures deve ser >= 1, recebido: {self.max_consecutive_failures}"
+            )
+        if self.etw_duration_ms < 0:
+            raise ValueError(
+                f"etw_duration_ms deve ser >= 0, recebido: {self.etw_duration_ms}"
             )
 
 

@@ -59,7 +59,13 @@ jobs:
         run: python demo_hardware_sensor.py
         working-directory: ./src/python
 
-      - name: ETW availability report (runners Windows são admin)
+      - name: ETW deep consumption (requires admin — windows-latest runs elevated)
+        if: runner.os == 'Windows'
+        run: |
+          python -c "from etw_consumer import etw_requirements; print('etw:', etw_requirements())"
+          python -m pytest tests/test_etw_consumer.py -v -rs -k "real or session"
+
+      - name: ETW availability report (all platforms)
         if: runner.os == 'Windows'
         run: python -c "import json; from hardware_sensor import describe_environment; print(json.dumps(describe_environment(), indent=1))"
         working-directory: ./src/python

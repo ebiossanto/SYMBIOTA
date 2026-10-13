@@ -14,6 +14,31 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.8.0] - 2026-10-13
+
+### Adicionado
+- **Python**: consumo profundo de ETW (`etw_consumer.py`) — Camada 1
+  - Ciclo completo: `StartTraceW` → `EnableTraceEx2` → `OpenTraceW` → `ProcessTrace`
+    → `ControlTraceW(STOP)` → `CloseTrace`
+  - Estruturas `GUID`/`EVENT_TRACE_HEADER`/`EVENT_HEADER`/`EVENT_RECORD` com
+    tamanhos conferidos contra a documentação (16/4/72/96)
+  - Parsing de payload: `read_counted_string()` (UTF-16), `parse_process_start()`
+    (ProcStart_V2 → PID/PPID/diretório/command line), `image_name_from_path()`
+  - Callback `EVENT_RECORD` com filtro por PID e isolamento de payload corrompido
+  - `capture_kernel_events()` / `capture_syscall_names()` com degradação honesta
+  - `enable_api_audit_policy()` para nomes de API NT (admin)
+  - Integração em `HardwareReaInterceptor` via `REAInterceptorConfig.etw_duration_ms`
+  - 40 testes (38 locais com payloads sintéticos + 2 de sessão real no CI)
+- **CI**: job dedicado de ETW em `windows-latest` (admin) — valida sessão real
+  e captura de eventos de imagem
+
+### Corrigido
+- `GUID.parse`: `from_buffer_copy(raw, 16)` passava *offset* em vez de ler 16 bytes
+- `EVENT_HEADER`: `ThreadId`/`ProcessId` são `ULONG` (4 bytes), não `ULONG64` —
+  layout errado desalinharia a leitura de registros do kernel
+- `image_name_from_path`: quebrava em caminhos com espaços (`C:\Program Files\...`)
+- Rótulo de `syscall_source` distingue nomes reais (ETW) de contadores
+
 ## [0.7.0] - 2026-10-13
 
 ### Adicionado

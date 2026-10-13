@@ -44,6 +44,20 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
+### Python: `etw_consumer.py` — Consumo profundo de ETW (Windows)
+Nomes **reais** de imagem/API lidos do kernel, não agregados.
+
+- Ciclo completo: `StartTraceW` → `EnableTraceEx2` → `OpenTraceW` → `ProcessTrace` (callback `EVENT_RECORD`) → `ControlTraceW` → `CloseTrace`
+- Parsing de payload de kernel: counted strings UTF-16 e layout `ProcStart_V2` (PID/PPID/diretório/command line)
+- Requer Windows + admin + ETW funcional — sem isso, erro com o `WinError` real (nunca dados simulados)
+- Nomes de API NT opcionais via `Microsoft-Windows-Kernel-Audit-API-Calls` (`enable_api_audit_policy()`)
+
+```python
+from etw_consumer import capture_syscall_names, etw_requirements
+print(etw_requirements())                      # o que esta máquina suporta
+nomes = capture_syscall_names(duration_ms=300) # nomes reais (admin)
+```
+
 ### Python: `hardware_sensor.py` — Sensor de HARDWARE REAL
 Leitura efetiva do sistema operacional (não simulação).
 
@@ -174,7 +188,7 @@ cargo test    # 49 testes (27 unit + 11 integração + 11 property-based)
 ### Validar Python
 ```bash
 cd src/python
-python -m pytest tests/       # 360 testes
+python -m pytest tests/       # 398 testes (2 de ETW real só no CI)
 python hodge_automation.py    # "Sucesso" (exit 0)
 python demo_hardware_sensor.py # leitura real de hardware
 python benchmarks.py          # orçamento de latência p95 < 10ms
@@ -263,6 +277,7 @@ SYMBIOTA/
 │       ├── mutacore_engine.py    # Núcleo: loop homeostático (Camada 2)
 │       ├── rea_interceptor.py    # Camada 1: Sensor Layer (REA)
 │       ├── hardware_sensor.py    # Camada 1: Sensor de HARDWARE REAL (psapi/procfs/ETW)
+│       ├── etw_consumer.py       # Camada 1: Consumo profundo de ETW (ProcessTrace)
 │       ├── demo_hardware_sensor.py # Demo de leitura real
 │       ├── mcp_client.py         # Cliente MCP (servidor REA externo)
 │       ├── fake_rea_server.py    # Servidor REA de referência (executável)
