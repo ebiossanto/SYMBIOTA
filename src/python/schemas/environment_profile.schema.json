@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "environment_profile.schema.json",
+  "title": "EnvironmentProfile",
+  "description": "Perfil ambiental extraído do stream REA pelo Núcleo Abstrato (Isomorfismo Algébrico).",
+  "type": "object",
+  "properties": {
+    "component_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Tipo do componente analisado"
+    },
+    "structural_entropy": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Entropia de Shannon (bits) da distribuição dos sinais"
+    },
+    "syscall_footprint": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Pegada de syscalls propagada do stream REA"
+    },
+    "memory_signature": {
+      "type": "string",
+      "default": "",
+      "description": "Assinatura de memória propagada do stream REA"
+    },
+    "state_space_dimension": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 6,
+      "description": "Dimensão do espaço de estados do núcleo (padrão laboratorial: 6)"
+    }
+  },
+  "required": ["component_type", "structural_entropy", "syscall_footprint"],
+  "additionalProperties": false
+}

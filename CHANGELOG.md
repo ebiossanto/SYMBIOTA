@@ -14,6 +14,18 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.3.0] - 2026-10-12
+
+### Adicionado
+- **Python**: contratos JSON Schema dos dados MUTACORE (`src/python/contracts.py` + `src/python/schemas/`)
+  - Schemas Draft 2020-12: `rea_stream.schema.json`, `environment_profile.schema.json`, `interface_contract.schema.json`
+  - `serialize/deserialize` com validação na fronteira para ReaStream, EnvironmentProfile, InterfaceContract
+  - `ContractValidationError` (herda ValueError) com schema, campo e mensagem
+  - Auto-verificação: schemas são validados no load (`Draft202012Validator.check_schema`)
+  - 31 testes cobrindo roundtrips, rejeição de entrada inválida e transporte
+- **Python**: packaging `py-modules` com `package-data` dos schemas; dependências `jsonschema>=4.0`
+- **Docs**: decisão arquitetural sobre PyO3 deferido (ver CONTINUITY.md)
+
 ## [0.2.0] - 2026-10-12
 
 ### Adicionado

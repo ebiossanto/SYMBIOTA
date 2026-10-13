@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "symbiota-hodge"
-version = "0.1.0"
-description = "Automação numérica para matrizes de Hodge — decomposição harmônica do hipercubo de estados"
+name = "symbiota-mutacore"
+version = "0.3.0"
+description = "MUTACORE (Volo-Adaptive Engine) — núcleo homeostático, contratos JSON Schema e automação de matrizes de Hodge"
 readme = "README.md"
 license = {text = "Proprietary"}
 authors = [
@@ -23,6 +23,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=1.24.0",
+    "jsonschema>=4.0.0",
 ]
 
 [project.optional-dependencies]
@@ -38,9 +39,15 @@ docs = [
     "pdoc>=12.0.0",
 ]
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["symbiota*"]
+[tool.setuptools]
+py-modules = [
+    "contracts",
+    "hodge_automation",
+    "mutacore_engine",
+]
+
+[tool.setuptools.package-data]
+"*" = ["schemas/*.schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -83,6 +90,8 @@ line-ending = "lf"
 
 [tool.mypy]
 python_version = "3.10"
+mypy_path = "."
+explicit_package_bases = true
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -92,6 +101,13 @@ no_implicit_optional = true
 strict_equality = true
 show_error_codes = true
 pretty = true
+
+# Testes e conftest: anotações de tipo opcionais (padrão pytest)
+[[tool.mypy.overrides]]
+module = ["tests.*", "conftest"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
 
 [tool.coverage.run]
 source = ["."]

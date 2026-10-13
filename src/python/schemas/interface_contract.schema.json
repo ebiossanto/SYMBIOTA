@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "interface_contract.schema.json",
+  "title": "InterfaceContract",
+  "description": "Contrato de interface ativo (Life-Harness). Define protocolo, modo de UI e buffer conforme a banda de entropia ambiental.",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "enum": [
+        "Asynchronous_Stochastic_Relaxation",
+        "Deterministic_Sync_Harness"
+      ],
+      "description": "Protocolo de comunicação selecionado pela adaptação"
+    },
+    "ui_mode": {
+      "type": "string",
+      "enum": [
+        "Minimalist_Terminal_Matrix",
+        "Rich_Terminal_Glyphs"
+      ],
+      "description": "Modo de renderização do Volo-UI conforme restrições do terminal"
+    },
+    "buffer_size": {
+      "type": "integer",
+      "enum": [1024, 4096],
+      "description": "Tamanho do buffer do harness (1024 estável / 4096 caótico)"
+    },
+    "component_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Componente ao qual o contrato se aplica"
+    },
+    "entropy_band": {
+      "type": "string",
+      "enum": ["stable", "chaotic"],
+      "description": "Banda de entropia que originou o contrato"
+    }
+  },
+  "required": ["protocol", "ui_mode", "buffer_size", "component_type", "entropy_band"],
+  "additionalProperties": false
+}

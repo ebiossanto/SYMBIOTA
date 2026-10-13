@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rea_stream.schema.json",
+  "title": "ReaStream",
+  "description": "Contrato de dados do stream REA (Sensor Layer) — entrada do MUTACORE. Extração de syscalls, assinaturas de memória e sinais brutos.",
+  "type": "object",
+  "properties": {
+    "detected_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Tipo do componente detectado (ex: 'gpu_legacy', 'sensor_i2c')"
+    },
+    "signals": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "minItems": 1,
+      "description": "Sinais brutos amostrados. Base da computação de entropia estrutural."
+    },
+    "syscalls": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Pegada de chamadas de sistema observada (ex: ['read', 'mmap'])"
+    },
+    "memory_signature": {
+      "type": "string",
+      "default": "",
+      "description": "Assinatura hexadecimal de memória (mapa térmico do componente)"
+    },
+    "entropy_estimate": {
+      "type": ["number", "null"],
+      "description": "Estimativa advisory de entropia — IGNORADA pelo núcleo. A fonte da verdade é sempre 'signals'."
+    }
+  },
+  "required": ["detected_type", "signals", "syscalls"],
+  "additionalProperties": false
+}

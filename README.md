@@ -36,13 +36,20 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - **Solução**: Validação por proximidade assintótica via `np.allclose(..., atol=1e-7)` em vez de igualdade booleana exata
 - **Estabilidade**: Testes de decomposição resistentes a imperfeições de truncamento numérico
 
-### Python: `mutacore_engine.py` — MUTACORE Core (v1.1)
+### Python: `mutacore_engine.py` — MUTACORE Core
 **Núcleo vôlo-adaptativo** — o motor do loop homeostático.
 
 - `read_environment_via_rea()`: consome stream REA (dataclass ou JSON), extrai entropia estrutural de Shannon
-- `adapt_interface()`: seleciona protocolo por banda de entropia (> 4.5 → `Asynchronous_Stochastic_Relaxation`; <= 4.5 → `Deterministic_Sync_Harness`)
+- `adapt_interface()`: seleciona protocolo por banda de entropia (> 4.5 → `Asynchronous_Stochastic_Relaxation`; ≤ 4.5 → `Deterministic_Sync_Harness`)
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
+
+### Python: `contracts.py` + `schemas/` — Fronteira de Dados
+**Contratos formais JSON Schema (Draft 2020-12)** — a fonte da verdade para validação de entrada.
+
+- `ReaStream` / `EnvironmentProfile` / `InterfaceContract` serializáveis e validados na fronteira
+- `ContractValidationError` detalha schema, campo e violação — rejeita entrada não-confiável (streams REA externos, transporte de rede)
+- Prepara Fase 2 (REAInterceptor/MCPClient) e persistência de estado
 
 ## 🚀 Início Rápido
 
@@ -98,13 +105,14 @@ SYMBIOTA/
 │   │   ├── tests/                # Testes de integração (11)
 │   │   └── Cargo.toml            # Configuração do crate origo-overlay
 │   └── python/
-│       ├── __init__.py           # Package exports
 │       ├── mutacore_engine.py    # MUTACORE Core (loop homeostático)
+│       ├── contracts.py          # Serialização/validação JSON Schema
 │       ├── hodge_automation.py   # Testes de matrizes Hodge
 │       ├── conftest.py           # Config pytest (seed fixa)
-│       ├── requirements.txt      # numpy
+│       ├── requirements.txt      # numpy, jsonschema
 │       ├── pyproject.toml        # ruff, mypy, pytest, coverage
-│       └── tests/                # 59 testes (hodge + mutacore)
+│       ├── schemas/              # JSON Schema Draft 2020-12 (3 contratos)
+│       └── tests/                # 90 testes (hodge + mutacore + contratos)
 ├── docs/
 │   ├── SYMBIOTA.md               # Especificação técnica completa
 │   ├── ai_continuity_handbook.md # Manual de alinhamento IA-IA

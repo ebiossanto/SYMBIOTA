@@ -1,8 +1,8 @@
 # Documento de Continuidade — SYMBIOTA / MUTACORE
 
 > **Última atualização**: 12 de Outubro de 2026  
-> **Versão**: 1.1  
-> **Estado**: Fase 1 parcialmente completa — MutacoreEngine operacional
+> **Versão**: 1.2  
+> **Estado**: Fase 1 completa — contratos formais definidos, núcleo operacional
 
 ---
 
@@ -14,9 +14,35 @@
 |------------|--------|-----------|
 | **ast_validator.rs** (Rust) | ✅ Completo | `cargo test` → 38 testes (27 unit + 11 integração), clippy `-D warnings` limpo, fmt limpo |
 | **hodge_automation.py** (Python) | ✅ Completo | `pytest` → 22 testes; `python hodge_automation.py` → "Sucesso" (exit 0) |
-| **mutacore_engine.py** (Python) | ✅ **NOVO — v1.1** | `pytest` → 37 testes; loop homeostático operacional; mypy limpo |
+| **mutacore_engine.py** (Python) | ✅ Completo | `pytest` → 37 testes; loop homeostático operacional; mypy limpo |
+| **contracts.py + schemas/** (Python) | ✅ **NOVO — v1.2** | `pytest` → 31 testes; JSON Schema Draft 2020-12 validando a fronteira de dados |
 | **Documentação base** | ✅ Completa | SYMBIOTA.md, ai_continuity_handbook.md |
 | **Estrutura de repositório** | ✅ Organizada | Separação src/rust, src/python, docs, tests |
+
+### 🆕 Adicionado em 12/10/2026 (Sessão v1.2)
+
+#### Contratos JSON Schema (`src/python/contracts.py` + `src/python/schemas/`)
+Define a fronteira formal de dados do ecossistema:
+```
+REA → ReaStream → EnvironmentProfile → InterfaceContract
+      (Sensor)     (Núcleo Abstrato)   (Life-Harness)
+```
+- **Schemas Draft 2020-12** (fontes da verdade para validação):
+  - `rea_stream.schema.json` — obrigatórios: `detected_type`, `signals`, `syscalls`; opcionais: `memory_signature`, `entropy_estimate`
+  - `environment_profile.schema.json` — `structural_entropy` com `minimum: 0`
+  - `interface_contract.schema.json` — enums fechados para `protocol`, `ui_mode`, `buffer_size` (1024/4096), `entropy_band` (stable/chaotic)
+- **Validação na fronteira**: `deserialize_*()` rejeita entrada não-confiável (streams REA externos, transporte de rede futuro) com `ContractValidationError` contendo schema + campo + mensagem
+- **Auto-verificação**: `load_schema()` valida o próprio schema via `Draft202012Validator.check_schema`
+- **31 testes**: roundtrips, rejeição de tipos inválidos, campos obrigatórios ausentes, `additionalProperties: false`, transporte (serialize → JSON → deserialize)
+
+#### Decisão: PyO3/maturin DEFERIDO (spike executado nesta sessão)
+- **Spike**: projeto mínimo PyO3 0.22 compila (`cargo check` OK) mas **falha no link** (`ld.exe: cannot find -lpython312`)
+- **Causa raiz**: toolchain Rust local é `x86_64-pc-windows-gnu`; Python 3.12 instalado é build MSVC — `ld` GNU não linka `python312.lib` (formato MSVC)
+- **Critério de adoção**: criar FFI apenas quando existir consumidor real (ex.: Volo-UI Python chamando validador Rust, ou Rust chamando MutacoreEngine). Quando isso ocorrer:
+  1. Instalar toolchain `x86_64-pc-windows-msvc` via `rustup`
+  2. Adicionar job CI `windows-latest` com target MSVC
+  3. Mover `origo-overlay` para `crate-type = ["cdylib"]` com feature `python`
+- **Enquanto isso**: serialização JSON Schema cobre a necessidade de integração (contrato formal, transporte, persistência)
 
 ### 🆕 Adicionado em 12/10/2026 (Sessão v1.1)
 
@@ -52,11 +78,11 @@
 - [x] Implementar `MutacoreEngine` completo (Python) — classe base do loop homeostático ✅ **v1.1**
 - [x] Implementar `read_environment_via_rea()` — consumir stream REA ✅ **v1.1**
 - [x] Implementar `adapt_interface()` — seleção dinâmica de protocolo por entropia ✅ **v1.1**
-- [ ] Criar workspace unificado (Rust + Python via PyO3/maturin) — pendente
-- [ ] Serializar `EnvironmentProfile`/`InterfaceContract` (JSON Schema / Protocol Buffers)
+- [x] Serializar `EnvironmentProfile`/`InterfaceContract`/`ReaStream` (JSON Schema) ✅ **v1.2**
+- [~] Workspace unificado (Rust + Python via PyO3/maturin) — **DEFERIDO** com critério de adoção documentado (v1.2)
 
 ### Fase 2: REA Integration (Curto prazo)
-- [ ] Definir contrato de dados REA → Mutacore (JSON Schema formal)
+- [x] Definir contrato de dados REA → Mutacore (JSON Schema formal) ✅ **v1.2**
 - [ ] Implementar `REAInterceptor` base — captura syscalls, memory signatures, sinais
 - [ ] Criar `MCPClient` para comunicação com servidor REA externo
 
@@ -82,6 +108,8 @@
 | **np.allclose(atol=1e-7)** | Tolerância física realista, mantém rigor matemático | `atol=1e-10` (frágil), SVD rank check (overkill) |
 | **AlphaContext com rebobinamento** | Correção formal de shadowing, O(1) push/pop | De Bruijn indices (complexidade), fresh name gen (alocação) |
 | **Krajicek threshold (rho_T)** | Limite teórico de complexidade de prova, previne colagem lógica | Cyclomatic complexity (semântica fraca), LOC (irrelevante) |
+| **JSON Schema Draft 2020-12 na fronteira** | Contrato formal validável, `additionalProperties: false` rejeita entrada não-confiável; prepara Fase 2 e persistência | Pydantic (dep extra + acoplamento), validação ad-hoc (deriva) |
+| **PyO3 FFI deferido** | Spike falhou no link (GNU Rust × MSVC Python); sem consumidor real no momento | Adotar MSVC toolchain agora (mudança ambiental sem justificativa funcional) |
 
 ---
 
@@ -126,6 +154,7 @@ while True:
 | Rust core | `src/rust/ast_validator.rs` | Isomorfismo Alfa + Krajicek |
 | Python numérico | `src/python/hodge_automation.py` | Matrizes Hodge + tolerância |
 | **Mutacore core** | **`src/python/mutacore_engine.py`** | **Loop homeostático, REA, adaptação de interface (v1.1)** |
+| **Contratos/schemas** | **`src/python/contracts.py` + `src/python/schemas/`** | **Serialização e validação JSON Schema — fronteira de dados (v1.2)** |
 | Handoff IA | `docs/ai_continuity_handbook.md` | Protocolo sincronização |
 | Dev guide | `docs/DEVELOPMENT.md` | Como contribuir, testar, debugar |
 | Resumo simples | `docs/SUMMARY_SIMPLE.md` | Visão geral não-técnica |
@@ -148,7 +177,7 @@ while True:
 1. LEIA: docs/CONTINUITY.md (este arquivo) — estado completo
 2. LEIA: docs/SYMBIOTA.md — especificação técnica
 3. RODE: cargo test (em src/rust) — 38 testes devem passar
-4. RODE: python -m pytest tests/ (em src/python) — 59 testes devem passar
+4. RODE: python -m pytest tests/ (em src/python) — 90 testes devem passar
 5. RODE: python hodge_automation.py (em src/python) — deve imprimir "Sucesso"
 6. LEIA: docs/DEVELOPMENT.md — workflow de desenvolvimento
 7. ESCOLHA: Próxima tarefa da Fase 1/2 (Roadmap acima)
@@ -162,4 +191,4 @@ while True:
 
 ---
 
-**Assinatura de Continuidade**: *MUTACORE v1.1 — Núcleo Homeostático Operacional*
+**Assinatura de Continuidade**: *MUTACORE v1.2 — Fase 1 Completa, Contratos Formais Validados*

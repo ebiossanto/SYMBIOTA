@@ -60,7 +60,8 @@ Imagine um **tradutor universal instantâneo**:
 | Fundação matemática | ✅ **Pronta** | Base teórica validada, 97 testes passando (38 Rust + 59 Python) |
 | Validador Rust | ✅ **Funcionando** | `cargo test` → tudo verde |
 | Validador Python | ✅ **Funcionando** | `pytest` → tudo verde |
-| **Motor principal (MutacoreEngine)** | ✅ **PRONTO (v1.1)** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
+| **MutacoreEngine (Python)** | ✅ **PRONTO** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
+| **Contratos de dados (JSON Schema)** | ✅ **PRONTO** | Formato dos dados validado formalmente — rejeita dados malformados na entrada |
 | Documentação técnica | ✅ **Completa** | Specs, guias, handoff para IAs |
 | Integração REA real | 🟡 **Planejada** | Conectar sensores reais (Fase 2) |
 | Interface visual (Volo-UI) | ⏳ **Futura** | Terminal adaptativo (Fase 3) |
