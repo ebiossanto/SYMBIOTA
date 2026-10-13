@@ -14,9 +14,25 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.2.0] - 2026-10-12
+
+### Adicionado
+- **Python**: `MutacoreEngine` — núcleo vôlo-adaptativo (`src/python/mutacore_engine.py`)
+  - Loop homeostático assíncrono (`run()`) com isolamento de harness — falha no harness não propaga ao núcleo
+  - `read_environment_via_rea()`: consome `ReaStream` ou Mapping JSON-like, valida campos obrigatórios
+  - `adapt_interface()`: seleção dinâmica de protocolo por banda de entropia (threshold 4.5)
+  - `compute_structural_entropy()`: entropia de Shannon base-2 via `np.unique` (robusto a sinais negativos/esparsos)
+  - Dataclasses: `ReaStream`, `EnvironmentProfile`, `InterfaceContract` (frozen), `ActiveHarness`
+  - 37 testes cobrindo entropia, leitura REA, adaptação, loop, isolamento e fronteiras
+- **Rust**: 27 testes unitários inline (`#[cfg(test)]`) + 11 testes de integração
+  - `AlphaContext::default()` (clippy compliance)
+  - Acessores públicos `rho_t()` e `complexity_of()`
+- **Python**: hardening de `HodgeBlockTester` — validação de `dimension >= 1` e matriz quadrada par (ValueError)
+
 ### Corrigido
-- Vazamento de contexto em `AlphaContext` (shadowing em Abstrações Lambda)
-- Validação de ortogonalidade Hodge com tolerância numérica (`atol=1e-7`)
+- Rust Cargo.toml: `[[test]]` com path incorreto impedia execução dos testes de integração
+- Python pyproject.toml: TOML inválido em `per-file-ignores` (comentário em inline table) → `[tool.ruff.lint.per-file-ignores]`
+- Testes Rust: semântica α-iso de shadowing (`λx.λx.x` ≡ `λa.λb.b`) e fronteira Krajicek (complexidade == rho_T passa)
 
 ## [0.1.0] - 2026-10-12
 

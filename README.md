@@ -27,7 +27,7 @@ Validador de **Isomorfismo Alfa** com limiares de **Krajicek** para contenção 
 
 - **Problema resolvido**: Vazamento de contexto entre variáveis internas e sombreadas (*shadowing*)
 - **Solução**: Mecanismo de rebobinamento estrito na estrutura `AlphaContext` com restauração de escopos ao sair de Abstrações Lambda
-- **Testes**: Cobertura para isomorfismos idênticos, falhas por sombreamento incorreto, contenção baseada em limites de Krajicek
+- **Testes**: 27 unitários + 11 integração — isomorfismos idênticos, falhas por sombreamento, contenção Krajicek
 
 ### Python: `hodge_automation.py`
 Automação numérica para **Matrizes de Hodge** — decomposição harmônica do hipercubo de estados.
@@ -35,6 +35,14 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - **Problema resolvido**: Falhas de ortogonalidade por resíduos de ponto flutuante
 - **Solução**: Validação por proximidade assintótica via `np.allclose(..., atol=1e-7)` em vez de igualdade booleana exata
 - **Estabilidade**: Testes de decomposição resistentes a imperfeições de truncamento numérico
+
+### Python: `mutacore_engine.py` — MUTACORE Core (v1.1)
+**Núcleo vôlo-adaptativo** — o motor do loop homeostático.
+
+- `read_environment_via_rea()`: consome stream REA (dataclass ou JSON), extrai entropia estrutural de Shannon
+- `adapt_interface()`: seleciona protocolo por banda de entropia (> 4.5 → `Asynchronous_Stochastic_Relaxation`; <= 4.5 → `Deterministic_Sync_Harness`)
+- `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
+- **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
 ## 🚀 Início Rápido
 
@@ -51,8 +59,33 @@ cargo test
 ### Validar Python
 ```bash
 cd src/python
+python -m pytest tests/    # 59 testes
 python hodge_automation.py
 # Saída esperada: "Sucesso" com exit code 0
+```
+
+### Usar o MutacoreEngine
+```python
+import asyncio
+from mutacore_engine import MutacoreEngine
+
+engine = MutacoreEngine()
+
+# 1. Ler assinatura ambiental via REA
+profile = engine.read_environment_via_rea({
+    "detected_type": "gpu_legacy",
+    "signals": [i % 32 for i in range(64)],  # entropia alta → ambiente caótico
+    "syscalls": ["read", "mmap", "ioctl"],
+})
+
+# 2. Adaptar interface SEM reinicializar
+contract = engine.adapt_interface(profile)
+print(contract.protocol)  # Asynchronous_Stochastic_Relaxation
+
+# 3. Loop homeostático com harnesses isolados
+async def stream():
+    yield {"detected_type": "dev", "signals": [1, 2, 3], "syscalls": []}
+harnesses = asyncio.run(engine.run(stream()))
 ```
 
 ## 📁 Estrutura do Projeto
@@ -62,20 +95,30 @@ SYMBIOTA/
 ├── src/
 │   ├── rust/
 │   │   ├── ast_validator.rs      # Validador Isomorfismo Alfa + Krajicek
+│   │   ├── tests/                # Testes de integração (11)
 │   │   └── Cargo.toml            # Configuração do crate origo-overlay
 │   └── python/
+│       ├── __init__.py           # Package exports
+│       ├── mutacore_engine.py    # MUTACORE Core (loop homeostático)
 │       ├── hodge_automation.py   # Testes de matrizes Hodge
-│       └── requirements.txt      # numpy
+│       ├── conftest.py           # Config pytest (seed fixa)
+│       ├── requirements.txt      # numpy
+│       ├── pyproject.toml        # ruff, mypy, pytest, coverage
+│       └── tests/                # 59 testes (hodge + mutacore)
 ├── docs/
 │   ├── SYMBIOTA.md               # Especificação técnica completa
 │   ├── ai_continuity_handbook.md # Manual de alinhamento IA-IA
+│   ├── CONTINUITY.md             # Estado, decisões, roadmap
 │   ├── DEVELOPMENT.md            # Guia de desenvolvimento
-│   ├── CONTINUITY.md             # Documento de continuidade
 │   └── SUMMARY_SIMPLE.md         # Resumo em linguagem simples
+├── .github/
+│   ├── workflows/                # CI: Rust (3 OS) + Python (3 OS)
+│   ├── ISSUE_TEMPLATE/           # bug, feature, task
+│   └── pull_request_template.md
 ├── tests/
-│   ├── rust/                     # Testes adicionais Rust
-│   └── python/                   # Testes adicionais Python
 ├── .gitignore
+├── Cargo.toml                    # Workspace
+├── CHANGELOG.md
 └── LICENSE
 ```
 
@@ -83,10 +126,11 @@ SYMBIOTA/
 
 Para sincronização entre instâncias de IA:
 
-1. **Execute o Script de Hodge**: Valide saída numérica com `sys.exit(0)`
-2. **Isolamento de Sessão**: Carregue documentos em sessões/abas apartadas
-3. **Leia `docs/CONTINUITY.md`**: Estado atual e próximos passos
-4. **Consulte `docs/DEVELOPMENT.md`**: Decisões arquiteturais e TODO
+1. **Execute os testes**: `cargo test` (38) + `pytest tests/` (59) — todos devem passar
+2. **Execute o Script de Hodge**: Valide saída numérica com `sys.exit(0)`
+3. **Isolamento de Sessão**: Carregue documentos em sessões/abas apartadas
+4. **Leia `docs/CONTINUITY.md`**: Estado atual e próximos passos
+5. **Consulte `docs/DEVELOPMENT.md`**: Decisões arquiteturais e TODO
 
 ## 📚 Documentação
 
@@ -97,7 +141,6 @@ Para sincronização entre instâncias de IA:
 | `docs/DEVELOPMENT.md` | Guia técnico para contribuidores |
 | `docs/SUMMARY_SIMPLE.md` | Resumo acessível para não-técnicos |
 | `docs/ai_continuity_handbook.md` | Protocolo de handoff entre IAs |
-
 ## 🔒 Privacidade
 
 Este é um repositório **privado** — pesquisa proprietária IA RESEARCH SYMBIOTA.

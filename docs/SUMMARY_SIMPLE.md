@@ -57,29 +57,37 @@ Imagine um **tradutor universal instantâneo**:
 
 | Item | Status | O Que Significa |
 |------|--------|-----------------|
-| Fundação matemática | ✅ **Pronta** | Base teórica validada, testes passando |
+| Fundação matemática | ✅ **Pronta** | Base teórica validada, 97 testes passando (38 Rust + 59 Python) |
 | Validador Rust | ✅ **Funcionando** | `cargo test` → tudo verde |
-| Validador Python | ✅ **Funcionando** | `python hodge_automation.py` → "Sucesso" |
+| Validador Python | ✅ **Funcionando** | `pytest` → tudo verde |
+| **Motor principal (MutacoreEngine)** | ✅ **PRONTO (v1.1)** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
 | Documentação técnica | ✅ **Completa** | Specs, guias, handoff para IAs |
-| **Motor principal (MutacoreEngine)** | 🟡 **Em desenvolvimento** | Próximo grande passo |
-| Integração REA real | 🟡 **Planejada** | Conectar sensores reais |
-| Interface visual (Volo-UI) | ⏳ **Futura** | Terminal adaptativo |
+| Integração REA real | 🟡 **Planejada** | Conectar sensores reais (Fase 2) |
+| Interface visual (Volo-UI) | ⏳ **Futura** | Terminal adaptativo (Fase 3) |
+
+### Como o Motor Funciona na Prática (v1.1)
+```python
+engine = MutacoreEngine()
+perfil = engine.read_environment_via_rea(sinais_do_hardware)  # "ouve" o componente
+contrato = engine.adapt_interface(perfil)                       # escolhe o protocolo certo
+harness = engine.spawn_harness(contrato)                        # cria ponte isolada
+```
+Se a ponte falhar, o motor **continua funcionando** — falha não vira efeito dominó.
 
 ---
 
 ## 🗺️ Próximos 3 Passos Concretos
 
-1. **MutacoreEngine** (1-2 semanas)
-   - O "loop principal" que roda continuamente
-   - Lê ambiente → Adapta interface → Repete
-
-2. **Conexão REA Real** (2-3 semanas)
+1. **Conexão REA Real** (Fase 2, 2-3 semanas)
    - Plugar sensores reais (syscalls, memória, sinais)
    - Testar com hardware físico variado
 
-3. **Life-Harness** (3-4 semanas)
+2. **Life-Harness** (Fase 3, 3-4 semanas)
    - Gerar "pontes" (bindings) Python/Julia automaticamente
    - Isolar cada componente — falha de um não derruba outros
+
+3. **Volo-UI** (Fase 3, 2-3 semanas)
+   - Interface de terminal que se adapta ao hardware detectado
 
 ---
 
@@ -130,7 +138,7 @@ Imagine um **tradutor universal instantâneo**:
 
 ## ✨ Em Resumo Para Executivos
 
-> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. A base matemática está sólida (Rust + Python validados). O próximo marco é o motor principal rodando em tempo real. Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
+> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. A base matemática está sólida (97 testes automatizados passando: 38 Rust + 59 Python) e o **motor principal já funciona** — ele escuta um componente novo, escolhe o protocolo de comunicação certo e cria uma ponte isolada, sem parar o sistema. Próximo marco: conectar sensores reais (REA). Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
 
 ---
 

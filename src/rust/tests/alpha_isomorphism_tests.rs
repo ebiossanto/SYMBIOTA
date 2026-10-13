@@ -1,215 +1,220 @@
-// Testes adicionais para origo-overlay
-// src/rust/tests/alpha_isomorphism_tests.rs
+// Testes de integração para origo-overlay
+// tests/alpha_isomorphism_tests.rs
+//
+// Estes testes usam APENAS a API pública do crate e validam
+// o comportamento end-to-end do validador.
 
 use origo_overlay::{AlphaContext, AstNode, OrigoAstValidator};
 
-#[test]
-fn test_alpha_isomorphism_identical_constants() {
-    let mut ctx = AlphaContext::new();
-    let left = AstNode::Constant(42);
-    let right = AstNode::Constant(42);
-    assert!(ctx.check_alpha_isomorphism(&left, &right));
+// ============================================================
+// Helpers de construção de AST
+// ============================================================
+
+fn identity(var: &str) -> AstNode {
+    AstNode::Abstraction(
+        var.to_string(),
+        Box::new(AstNode::Variable(var.to_string())),
+    )
 }
 
-#[test]
-fn test_alpha_isomorphism_different_constants() {
-    let mut ctx = AlphaContext::new();
-    let left = AstNode::Constant(42);
-    let right = AstNode::Constant(43);
-    assert!(!ctx.check_alpha_isomorphism(&left, &right));
-}
-
-#[test]
-fn test_alpha_isomorphism_identical_variables() {
-    let mut ctx = AlphaContext::new();
-    let left = AstNode::Variable("x".to_string());
-    let right = AstNode::Variable("x".to_string());
-    assert!(ctx.check_alpha_isomorphism(&left, &right));
-}
-
-#[test]
-fn test_alpha_isomorphism_different_free_variables() {
-    let mut ctx = AlphaContext::new();
-    let left = AstNode::Variable("x".to_string());
-    let right = AstNode::Variable("y".to_string());
-    assert!(!ctx.check_alpha_isomorphism(&left, &right));
-}
-
-#[test]
-fn test_alpha_isomorphism_abstraction_same_structure() {
-    let mut ctx = AlphaContext::new();
-    // λx.x ≡ λy.y
-    let left = AstNode::Abstraction(
-        "x".to_string(),
-        Box::new(AstNode::Variable("x".to_string()))
-    );
-    let right = AstNode::Abstraction(
-        "y".to_string(),
-        Box::new(AstNode::Variable("y".to_string()))
-    );
-    assert!(ctx.check_alpha_isomorphism(&left, &right));
-}
-
-#[test]
-fn test_alpha_isomorphism_abstraction_shadowing_failure() {
-    let mut ctx = AlphaContext::new();
-    // λx.λx.x vs λx.λy.y — sombreamento interno diferente
-    let left = AstNode::Abstraction(
-        "x".to_string(),
-        Box::new(AstNode::Abstraction(
-            "x".to_string(),
-            Box::new(AstNode::Variable("x".to_string()))
-        ))
-    );
-    let right = AstNode::Abstraction(
+fn k_combinator() -> AstNode {
+    AstNode::Abstraction(
         "x".to_string(),
         Box::new(AstNode::Abstraction(
             "y".to_string(),
-            Box::new(AstNode::Variable("y".to_string()))
-        ))
-    );
-    // Estes NÃO são alfa-isomórficos devido ao shadowing
-    assert!(!ctx.check_alpha_isomorphism(&left, &right));
+            Box::new(AstNode::Variable("x".to_string())),
+        )),
+    )
 }
 
-#[test]
-fn test_alpha_isomorphism_application() {
-    let mut ctx = AlphaContext::new();
-    // (λx.x) (λy.y) ≡ (λa.a) (λb.b)
-    let left = AstNode::Application(
-        Box::new(AstNode::Abstraction("x".to_string(), Box::new(AstNode::Variable("x".to_string())))),
-        Box::new(AstNode::Abstraction("y".to_string(), Box::new(AstNode::Variable("y".to_string()))))
-    );
-    let right = AstNode::Application(
-        Box::new(AstNode::Abstraction("a".to_string(), Box::new(AstNode::Variable("a".to_string())))),
-        Box::new(AstNode::Abstraction("b".to_string(), Box::new(AstNode::Variable("b".to_string()))))
-    );
-    assert!(ctx.check_alpha_isomorphism(&left, &right));
+fn identity_application() -> AstNode {
+    AstNode::Application(Box::new(identity("x")), Box::new(identity("y")))
 }
 
+fn y_combinator() -> AstNode {
+    // λf.(λx.f (x x)) (λx.f (x x))
+    let inner = |f: &str| {
+        AstNode::Abstraction(
+            "x".to_string(),
+            Box::new(AstNode::Application(
+                Box::new(AstNode::Variable(f.to_string())),
+                Box::new(AstNode::Application(
+                    Box::new(AstNode::Variable("x".to_string())),
+                    Box::new(AstNode::Variable("x".to_string())),
+                )),
+            )),
+        )
+    };
+    AstNode::Abstraction(
+        "f".to_string(),
+        Box::new(AstNode::Application(
+            Box::new(inner("f")),
+            Box::new(inner("f")),
+        )),
+    )
+}
+
+// ============================================================
+// Testes de integração: workflow completo (validação + iso)
+// ============================================================
+
 #[test]
-fn test_krajicek_threshold_within_limit() {
+fn integration_validate_then_check_identity() {
+    // Workflow: validar complexidade E verificar α-iso
     let validator = OrigoAstValidator::new(100);
-    // λx.x — complexidade = 2 + 1 = 3
-    let ast = AstNode::Abstraction("x".to_string(), Box::new(AstNode::Variable("x".to_string())));
-    let result = validator.validate_proof_complexity(&ast);
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap(), 3);
+    let mut ctx = AlphaContext::new();
+
+    let complexity = validator.validate_proof_complexity(&identity("x")).unwrap();
+    assert_eq!(complexity, 3);
+
+    assert!(ctx.check_alpha_isomorphism(&identity("x"), &identity("y")));
 }
 
 #[test]
-fn test_krajicek_threshold_exceeded() {
-    let validator = OrigoAstValidator::new(5);
-    // Complexidade alta: λf.λx.f (f (f x))
-    let ast = AstNode::Abstraction(
+fn integration_combinator_iso_and_complexity() {
+    let validator = OrigoAstValidator::new(100);
+    let mut ctx = AlphaContext::new();
+
+    // K-combinador é α-isomórfico a si mesmo
+    assert!(ctx.check_alpha_isomorphism(&k_combinator(), &k_combinator()));
+
+    // Y-combinador tem complexidade maior mas dentro do threshold
+    let c = validator
+        .validate_proof_complexity(&y_combinator())
+        .unwrap();
+    assert!(c > 5);
+}
+
+#[test]
+fn integration_reject_on_complexity_before_iso() {
+    // Se complexidade excede Krajicek, rejeitar sem checar iso
+    let strict = OrigoAstValidator::new(4);
+    assert!(strict.validate_proof_complexity(&k_combinator()).is_err());
+}
+
+#[test]
+fn integration_public_accessors() {
+    let v = OrigoAstValidator::new(77);
+    assert_eq!(v.rho_t(), 77);
+}
+
+#[test]
+fn integration_complexity_of_all_node_types() {
+    let v = OrigoAstValidator::new(usize::MAX);
+    assert_eq!(v.complexity_of(&AstNode::Constant(1)), 1);
+    assert_eq!(v.complexity_of(&AstNode::Variable("v".to_string())), 1);
+    assert_eq!(v.complexity_of(&identity("x")), 3);
+    assert_eq!(v.complexity_of(&identity_application()), 7);
+}
+
+#[test]
+fn integration_alpha_iso_application_chain() {
+    let mut ctx = AlphaContext::new();
+    // ((λx.x) (λy.y)) (λz.z) ≡ renomeado
+    let app = AstNode::Application(Box::new(identity_application()), Box::new(identity("z")));
+    let renamed = AstNode::Application(
+        Box::new(AstNode::Application(
+            Box::new(identity("a")),
+            Box::new(identity("b")),
+        )),
+        Box::new(identity("c")),
+    );
+    assert!(ctx.check_alpha_isomorphism(&app, &renamed));
+}
+
+#[test]
+fn integration_higher_order_abstraction() {
+    let mut ctx = AlphaContext::new();
+    // λf.λx.f x ≡ (higher-order currying)
+    let left = AstNode::Abstraction(
         "f".to_string(),
         Box::new(AstNode::Abstraction(
             "x".to_string(),
             Box::new(AstNode::Application(
                 Box::new(AstNode::Variable("f".to_string())),
-                Box::new(AstNode::Application(
-                    Box::new(AstNode::Variable("f".to_string())),
-                    Box::new(AstNode::Variable("x".to_string()))
-                ))
-            ))
-        ))
-    );
-    let result = validator.validate_proof_complexity(&ast);
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Krajicek"));
-}
-
-#[test]
-fn test_complexity_calculation_constants() {
-    let validator = OrigoAstValidator::new(100);
-    assert_eq!(validator.calculate_complexity(&AstNode::Constant(0)), 1);
-    assert_eq!(validator.calculate_complexity(&AstNode::Constant(42)), 1);
-}
-
-#[test]
-fn test_complexity_calculation_variables() {
-    let validator = OrigoAstValidator::new(100);
-    assert_eq!(validator.calculate_complexity(&AstNode::Variable("x".to_string())), 1);
-}
-
-#[test]
-fn test_complexity_calculation_abstraction() {
-    let validator = OrigoAstValidator::new(100);
-    // λx.x = 2 + 1 = 3
-    let ast = AstNode::Abstraction("x".to_string(), Box::new(AstNode::Variable("x".to_string())));
-    assert_eq!(validator.calculate_complexity(&ast), 3);
-    
-    // λx.λy.x = 2 + (2 + 1) = 5
-    let ast = AstNode::Abstraction(
-        "x".to_string(),
-        Box::new(AstNode::Abstraction("y".to_string(), Box::new(AstNode::Variable("x".to_string()))))
-    );
-    assert_eq!(validator.calculate_complexity(&ast), 5);
-}
-
-#[test]
-fn test_complexity_calculation_application() {
-    let validator = OrigoAstValidator::new(100);
-    // (λx.x) (λy.y) = 1 + 3 + 3 = 7
-    let ast = AstNode::Application(
-        Box::new(AstNode::Abstraction("x".to_string(), Box::new(AstNode::Variable("x".to_string())))),
-        Box::new(AstNode::Abstraction("y".to_string(), Box::new(AstNode::Variable("y".to_string()))))
-    );
-    assert_eq!(validator.calculate_complexity(&ast), 7);
-}
-
-#[test]
-fn test_nested_abstraction_depth_restoration() {
-    let mut ctx = AlphaContext::new();
-    // Testa que depth é restaurado corretamente após múltiplos níveis
-    // λa.λb.λc.a b c
-    let ast = AstNode::Abstraction(
-        "a".to_string(),
-        Box::new(AstNode::Abstraction(
-            "b".to_string(),
-            Box::new(AstNode::Abstraction(
-                "c".to_string(),
-                Box::new(AstNode::Application(
-                    Box::new(AstNode::Application(
-                        Box::new(AstNode::Variable("a".to_string())),
-                        Box::new(AstNode::Variable("b".to_string()))
-                    )),
-                    Box::new(AstNode::Variable("c".to_string()))
-                ))
-            ))
-        ))
-    );
-    // Auto-isomorfismo deve funcionar
-    assert!(ctx.check_alpha_isomorphism(&ast, &ast));
-    // Depth deve voltar a 0
-    assert_eq!(ctx.depth, 0);
-    // Bindings devem estar limpos
-    assert!(ctx.bindings_left.is_empty());
-    assert!(ctx.bindings_right.is_empty());
-}
-
-#[test]
-fn test_mixed_bound_and_free_variables() {
-    let mut ctx = AlphaContext::new();
-    // λx.y (y é livre) vs λz.y
-    let left = AstNode::Abstraction(
-        "x".to_string(),
-        Box::new(AstNode::Variable("y".to_string()))
+                Box::new(AstNode::Variable("x".to_string())),
+            )),
+        )),
     );
     let right = AstNode::Abstraction(
-        "z".to_string(),
-        Box::new(AstNode::Variable("y".to_string()))
+        "g".to_string(),
+        Box::new(AstNode::Abstraction(
+            "y".to_string(),
+            Box::new(AstNode::Application(
+                Box::new(AstNode::Variable("g".to_string())),
+                Box::new(AstNode::Variable("y".to_string())),
+            )),
+        )),
     );
     assert!(ctx.check_alpha_isomorphism(&left, &right));
-    
-    // y livre deve ser igual em ambos
-    let left2 = AstNode::Abstraction(
+}
+
+#[test]
+fn integration_shadowing_regression() {
+    // Regressão: vazamento de escopo entre binders homônimos
+    let mut ctx = AlphaContext::new();
+
+    // λx.λx.x vs λx.λx.x — idênticos, devem passar
+    let shadowed = AstNode::Abstraction(
         "x".to_string(),
-        Box::new(AstNode::Variable("y".to_string()))
+        Box::new(AstNode::Abstraction(
+            "x".to_string(),
+            Box::new(AstNode::Variable("x".to_string())),
+        )),
     );
-    let right2 = AstNode::Abstraction(
-        "z".to_string(),
-        Box::new(AstNode::Variable("w".to_string())) // y != w
+    assert!(ctx.check_alpha_isomorphism(&shadowed, &shadowed.clone()));
+
+    // λx.λy.x vs λx.λy.y — binder interno referencia variável diferente
+    let k1 = k_combinator();
+    let k2 = AstNode::Abstraction(
+        "x".to_string(),
+        Box::new(AstNode::Abstraction(
+            "y".to_string(),
+            Box::new(AstNode::Variable("y".to_string())),
+        )),
     );
-    assert!(!ctx.check_alpha_isomorphism(&left2, &right2));
+    assert!(!ctx.check_alpha_isomorphism(&k1, &k2));
+}
+
+#[test]
+fn integration_y_combinator_self_iso() {
+    let mut ctx = AlphaContext::new();
+    let y1 = y_combinator();
+    assert!(ctx.check_alpha_isomorphism(&y1, &y1));
+}
+
+#[test]
+fn integration_mixed_ops_no_state_corruption() {
+    // Sequência de operações mistas não deve corromper estado interno
+    let validator = OrigoAstValidator::new(50);
+    let mut ctx = AlphaContext::new();
+
+    assert!(validator.validate_proof_complexity(&identity("x")).is_ok());
+    assert!(ctx.check_alpha_isomorphism(&k_combinator(), &k_combinator()));
+    assert!(validator.validate_proof_complexity(&k_combinator()).is_ok());
+
+    // Após falha de validação, ctx continua funcional
+    let strict = OrigoAstValidator::new(10); // complexidade(Y) = 15 > 10
+    assert!(strict.validate_proof_complexity(&y_combinator()).is_err());
+    assert!(ctx.check_alpha_isomorphism(&identity("a"), &identity("b")));
+}
+
+#[test]
+fn integration_alpha_iso_symmetry() {
+    // Invariante: α-iso(A,B) ⟺ α-iso(B,A)
+    let mut ctx1 = AlphaContext::new();
+    let mut ctx2 = AlphaContext::new();
+
+    let a = k_combinator();
+    let b = AstNode::Abstraction(
+        "p".to_string(),
+        Box::new(AstNode::Abstraction(
+            "q".to_string(),
+            Box::new(AstNode::Variable("p".to_string())),
+        )),
+    );
+
+    let ab = ctx1.check_alpha_isomorphism(&a, &b);
+    let ba = ctx2.check_alpha_isomorphism(&b, &a);
+    assert_eq!(ab, ba, "Alpha-isomorfismo deve ser simétrico");
 }
