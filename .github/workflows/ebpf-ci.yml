@@ -1,0 +1,100 @@
+name: eBPF CI (Linux)
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'src/python/ebpf_consumer.py'
+      - 'src/python/ebpf/**'
+      - 'src/python/tests/test_ebpf_consumer.py'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'src/python/ebpf_consumer.py'
+      - 'src/python/ebpf/**'
+      - 'src/python/tests/test_ebpf_consumer.py'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ebpf:
+    name: eBPF syscalls (root + clang/bpftool)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: 'pip'
+
+      - name: Install system dependencies (clang BPF + bpftool)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm libbpf-dev linux-tools-common linux-tools-$(uname -r) bpftool
+          sudo mount -t bpf bpf /sys/fs/bpf 2>/dev/null || true
+
+      - name: Report kernel and tool versions
+        run: |
+          uname -a
+          clang --version | head -1
+          bpftool version
+          echo "--- tracefs ---"
+          ls /sys/kernel/tracing 2>/dev/null | head -5 || echo "tracefs ausente"
+          echo "--- bpffs ---"
+          mount | grep bpf || echo "bpffs nao montado"
+
+      - name: Probe eBPF capabilities
+        run: |
+          cd src/python
+          python -c "
+          import json
+          from ebpf_consumer import ebpf_environment
+          env = ebpf_environment()
+          print(json.dumps(env, indent=1))
+          assert env['is_root'], 'runner precisa ser root (sudo)'
+          "
+
+      - name: Install python dependencies
+        run: |
+          cd src/python
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Compile BPF program
+        run: |
+          cd src/python
+          python -c "
+          from ebpf_consumer import compile_bpf_object
+          obj = compile_bpf_object(force=True)
+          print('objeto BPF:', obj, obj.stat().st_size, 'bytes')
+          assert obj.stat().st_size > 0
+          "
+
+      - name: Run eBPF tests (includes real syscall counting)
+        run: |
+          cd src/python
+          sudo -E env "PATH=$PATH" python -m pytest tests/test_ebpf_consumer.py -v -rs
+
+      - name: Real syscall capture (sanity)
+        if: always()
+        run: |
+          cd src/python
+          sudo -E env "PATH=$PATH" python -c "
+          from ebpf_consumer import capture_syscall_counts
+          counts = capture_syscall_counts(duration_ms=800)
+          total = sum(c.count for c in counts)
+          print(f'syscalls capturados: {len(counts)} distintos, {total} chamadas')
+          for c in sorted(counts, key=lambda x: -x.count)[:10]:
+              print(f'  {c.name:16} nr={c.nr:<6} count={c.count}')
+          assert counts and total > 0
+          "
