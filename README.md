@@ -44,6 +44,15 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
+### Python: `mcp_client.py` — Cliente MCP (servidor REA externo)
+**Protocolo MCP** = JSON-RPC 2.0 sobre JSONL — conecta o MUTACORE a servidores REA externos.
+
+- Métodos: `initialize` (handshake + versionamento de protocolo), `ping`, `rea/subscribe` (sessão isolada), `rea/capture`, `rea/release`
+- **4 transportes**: loopback (memória), stdio (subprocesso), TCP, e stdio do próprio processo (lado servidor)
+- `McpReaInterceptor` compõe o cliente como backend do sensor — `feed_engine()` funciona sem alteração
+- Taxonomia unificada (`McpError` ⊂ `REAInterceptionError`): falha de comunicação é contida como falha de sensor
+- Servidor de referência executável: `python fake_rea_server.py` (documenta o protocolo, permite experimentação sem hardware)
+
 ### Python: `rea_interceptor.py` — Camada 1 (Sensor Layer)
 **Engenharia reversa passiva** — a fronteira de coleta do MUTACORE.
 
@@ -57,6 +66,8 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 ```
 [Sensor Layer]     [Núcleo Abstrato]        [Life-Harness]
 SimulatedReaInterceptor → ReaStream (schema) → MutacoreEngine → InterfaceContract → ActiveHarness
+McpReaInterceptor ───────┘
+    └→ servidor REA externo (MCP: JSON-RPC/JSONL, stdio ou TCP)
 ```
 
 ### Python: `contracts.py` + `schemas/` — Fronteira de Dados
@@ -126,6 +137,28 @@ harnesses = asyncio.run(feed_engine(interceptor, engine, cycles=5))
 print(engine.get_active_contract().protocol)  # Asynchronous_Stochastic_Relaxation
 ```
 
+### Conectar a um servidor REA externo (MCP)
+```bash
+# Terminal 1: inicia o servidor de referência
+cd src/python && python fake_rea_server.py --seed 42
+```
+
+```python
+# Terminal 2: cliente MCP → núcleo homeostático
+import asyncio, sys
+from mcp_client import MCPClient, StdioMcpTransport, McpReaInterceptor
+from mutacore_engine import MutacoreEngine
+from rea_interceptor import REAInterceptorConfig, feed_engine
+
+transport = StdioMcpTransport([sys.executable, "fake_rea_server.py"])
+client = MCPClient(transport, timeout=10.0)
+interceptor = McpReaInterceptor(client, config=REAInterceptorConfig(sample_size=64))
+engine = MutacoreEngine()
+
+harnesses = asyncio.run(feed_engine(interceptor, engine, cycles=10))
+print(engine.get_active_contract().protocol)
+```
+
 ## 📁 Estrutura do Projeto
 
 ```
@@ -139,12 +172,14 @@ SYMBIOTA/
 │       ├── mutacore_engine.py    # MUTACORE Core (loop homeostático)
 │       ├── contracts.py          # Serialização/validação JSON Schema
 │       ├── rea_interceptor.py    # Camada 1: Sensor Layer (REA)
+│       ├── mcp_client.py         # Cliente MCP (servidor REA externo)
+│       ├── fake_rea_server.py    # Servidor REA de referência (executável)
 │       ├── hodge_automation.py   # Testes de matrizes Hodge
 │       ├── conftest.py           # Config pytest (seed fixa)
 │       ├── requirements.txt      # numpy, jsonschema
 │       ├── pyproject.toml        # ruff, mypy, pytest, coverage
 │       ├── schemas/              # JSON Schema Draft 2020-12 (3 contratos)
-│       └── tests/                # 128 testes (hodge + mutacore + contratos + REA)
+│       └── tests/                # 152 testes (hodge + mutacore + contratos + REA + MCP)
 ├── docs/
 │   ├── SYMBIOTA.md               # Especificação técnica completa
 │   ├── ai_continuity_handbook.md # Manual de alinhamento IA-IA
@@ -166,7 +201,7 @@ SYMBIOTA/
 
 Para sincronização entre instâncias de IA:
 
-1. **Execute os testes**: `cargo test` (38) + `pytest tests/` (59) — todos devem passar
+1. **Execute os testes**: `cargo test` (38) + `pytest tests/` (152) — todos devem passar
 2. **Execute o Script de Hodge**: Valide saída numérica com `sys.exit(0)`
 3. **Isolamento de Sessão**: Carregue documentos em sessões/abas apartadas
 4. **Leia `docs/CONTINUITY.md`**: Estado atual e próximos passos

@@ -57,9 +57,10 @@ Imagine um **tradutor universal instantâneo**:
 
 | Item | Status | O Que Significa |
 |------|--------|-----------------|
-| Fundação matemática | ✅ **Pronta** | Base teórica validada, 166 testes passando (38 Rust + 128 Python) |
+| Fundação matemática | ✅ **Pronta** | Base teórica validada, 190 testes passando (38 Rust + 152 Python) |
 | **Motor principal (MutacoreEngine)** | ✅ **PRONTO** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
 | **Sensor REA (interceptação)** | ✅ **PRONTO** | Captura sinais/comandos do componente e alimenta o motor automaticamente |
+| **Comunicação com servidor REA externo (MCP)** | ✅ **PRONTO** | Conecta a fontes de sinais externas (stdio ou TCP) com sessão isolada |
 | **Contratos de dados (JSON Schema)** | ✅ **PRONTO** | Formato dos dados validado formalmente — rejeita dados malformados na entrada |
 | Documentação técnica | ✅ **Completa** | Specs, guias, handoff para IAs |
 | Conexão REA real (hardware) | 🟡 **Planejada** | Conectar sensores reais (Fase 2 — MCPClient) |
@@ -79,16 +80,15 @@ O sensor "ouve" um componente novo (sinais, comandos de sistema), o motor escolh
 1. **MCPClient** (Fase 2, 1-2 semanas)
    - Comunicar com servidor REA externo (fonte real de sinais, não simulada)
 
-2. **Life-Harness** (Fase 3, 3-4 semanas)
-   - Plugar sensores reais (syscalls, memória, sinais)
-   - Testar com hardware físico variado
-
-2. **Life-Harness** (Fase 3, 3-4 semanas)
+1. **Life-Harness** (Fase 3, 3-4 semanas)
    - Gerar "pontes" (bindings) Python/Julia automaticamente
    - Isolar cada componente — falha de um não derruba outros
 
-3. **Volo-UI** (Fase 3, 2-3 semanas)
+2. **Volo-UI** (Fase 3, 2-3 semanas)
    - Interface de terminal que se adapta ao hardware detectado
+
+3. **Sandbox lógico** (Fase 3, 2 semanas)
+   - Cada componente roda isolado — blindagem contra efeito dominó
 
 ---
 
@@ -139,7 +139,7 @@ O sensor "ouve" um componente novo (sinais, comandos de sistema), o motor escolh
 
 ## ✨ Em Resumo Para Executivos
 
-> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. O pipeline central **já funciona ponta a ponta** com 166 testes automatizados (38 Rust + 128 Python): o sensor captura sinais do componente, o motor escolhe o protocolo certo e cria uma ponte isolada — sem parar o sistema. Próximo marco: conectar a fonte real de sinais (servidor REA via MCP). Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
+> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. **As Fases 1 e 2 estão completas**: o pipeline funciona ponta a ponta com 190 testes automatizados (38 Rust + 152 Python) — o sensor captura sinais, o motor escolhe o protocolo certo e cria uma ponte isolada, sem parar o sistema. Já é possível conectar fontes de sinais externas por rede. Próximo marco: a ponte que se adapta sozinha (Life-Harness) e a interface visual (Volo-UI). Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
 
 ---
 

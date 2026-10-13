@@ -127,12 +127,12 @@ class REAInterceptor(ABC):
         return self._running
 
     async def start(self) -> None:
-        """Inicia a interceptação (idempotente seguro: erro se já ativo)."""
+        """Inicia a interceptação (erro se já ativo)."""
         if self._running:
             raise InterceptorStateError("interceptor já está em execução")
         self._running = True
         self._started_at = asyncio.get_event_loop().time()
-        self._on_start()
+        await self._on_start()
         logger.info("[REA] %s iniciado (sample_size=%d)", self.name, self.config.sample_size)
 
     async def stop(self) -> None:
@@ -140,7 +140,7 @@ class REAInterceptor(ABC):
         if not self._running:
             raise InterceptorStateError("interceptor não está em execução")
         self._running = False
-        self._on_stop()
+        await self._on_stop()
         logger.info("[REA] %s encerrado — %s", self.name, self.get_stats().as_dict())
 
     async def __aenter__(self) -> "REAInterceptor":
@@ -238,10 +238,10 @@ class REAInterceptor(ABC):
     def name(self) -> str:
         return self.__class__.__name__
 
-    def _on_start(self) -> None:
+    async def _on_start(self) -> None:
         """Hook de inicialização (subclasses)."""
 
-    def _on_stop(self) -> None:
+    async def _on_stop(self) -> None:
         """Hook de encerramento (subclasses)."""
 
     def _validate_and_build(self, raw: dict[str, Any]) -> ReaStream:
@@ -312,10 +312,14 @@ class SimulatedReaInterceptor(REAInterceptor):
         self._rng = random.Random(seed)
         self._profile_index = 0
 
-    def _on_start(self) -> None:
+    async def _on_start(self) -> None:
         self._profile_index = 0
 
     async def _capture_raw(self) -> dict[str, Any]:
+        return self.capture_raw_sync()
+
+    def capture_raw_sync(self) -> dict[str, Any]:
+        """Captura síncrona (usada pelo FakeREAServer e demais backends)."""
         profile = self.profiles[self._profile_index % len(self.profiles)]
         self._profile_index += 1
 
@@ -429,16 +433,38 @@ async def feed_engine(
     *,
     cycles: Optional[int] = None,
     interval: float = 0.0,
+    strict: bool = False,
 ) -> list[ActiveHarness]:
     """Conecta um REAInterceptor ao loop homeostático do MutacoreEngine.
 
     Gerencia o ciclo de vida do interceptor e alimenta o núcleo com o
     stream de ReaStreams validados. Retorna os harnesses instanciados.
+
+    Resiliência (invariante #7): se o sensor não puder iniciar (ex.:
+    servidor REA fora do ar), registra o erro e retorna lista vazia —
+    o núcleo permanece operacional. Use `strict=True` para propagar.
     """
-    async with interceptor:
+    try:
+        await interceptor.start()
+    except REAInterceptionError:
+        if strict:
+            raise
+        logger.exception(
+            "[REA] sensor %s indisponível — núcleo preservado", interceptor.name
+        )
+        return []
+
+    try:
         harnesses = await engine.run(
             interceptor.stream(count=cycles, interval=interval)
         )
+    finally:
+        try:
+            await interceptor.stop()
+        except REAInterceptionError:
+            if strict:
+                raise
+            logger.warning("[REA] falha ao encerrar sensor (ignorada)")
     return harnesses
 
 

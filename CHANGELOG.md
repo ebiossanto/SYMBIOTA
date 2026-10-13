@@ -14,6 +14,31 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.5.0] - 2026-10-12
+
+### Adicionado
+- **Python**: MCPClient — comunicação com servidor REA externo (`mcp_client.py`)
+  - Protocolo MCP: JSON-RPC 2.0 sobre framing JSONL
+  - Métodos: `initialize` (handshake/versionamento), `ping`, `rea/subscribe`,
+    `rea/capture`, `rea/release`
+  - 4 transportes: `LoopbackMcpTransport` (memória), `StdioMcpTransport`
+    (subprocesso), `TcpMcpTransport` (asyncio streams), `ProcessStdioTransport`
+    (stdio do processo, lado servidor)
+  - `McpReaInterceptor`: compõe o cliente como backend do `REAInterceptor`
+  - Taxonomia unificada: `McpError` herda `REAInterceptionError`
+  - Validação de payload de captura contra `rea_stream.schema.json`
+- **Python**: `fake_rea_server.py` — servidor REA de referência executável
+  (`python fake_rea_server.py --seed N`) para testes e experimentação manual
+- 24 testes MCP: handshake, versionamento, ciclo de sessão, erros JSON-RPC,
+  sessão inválida, timeout, 4 transportes (subprocess real + TCP efêmero),
+  queda de servidor contida
+
+### Corrigido
+- **Bug real**: `REAInterceptor.start()`/`stop()` chamavam hooks sincronamente —
+  hooks async (handshake MCP) eram nunca executados. Hooks agora são `async def`
+- `feed_engine` resiliente a falha de inicialização do sensor (`strict=True` para propagar)
+- `ProcessStdioTransport`: workaround para bug do ProactorEventLoop no Windows
+
 ## [0.4.0] - 2026-10-12
 
 ### Adicionado

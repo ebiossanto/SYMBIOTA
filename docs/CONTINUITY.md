@@ -1,8 +1,8 @@
 # Documento de Continuidade — SYMBIOTA / MUTACORE
 
 > **Última atualização**: 12 de Outubro de 2026  
-> **Versão**: 1.3  
-> **Estado**: Fases 1-2 em progresso — sensor REA operacional, falta MCPClient
+> **Versão**: 1.4  
+> **Estado**: **Fases 1 e 2 completas** — sensor + comunicação com REA externo operacionais
 
 ---
 
@@ -16,9 +16,34 @@
 | **hodge_automation.py** (Python) | ✅ Completo | `pytest` → 22 testes; `python hodge_automation.py` → "Sucesso" (exit 0) |
 | **mutacore_engine.py** (Python) | ✅ Completo | `pytest` → 37 testes; loop homeostático operacional; mypy limpo |
 | **contracts.py + schemas/** (Python) | ✅ Completo | `pytest` → 31 testes; JSON Schema Draft 2020-12 validando a fronteira de dados |
-| **rea_interceptor.py** (Python) | ✅ **NOVO — v1.3** | `pytest` → 38 testes; Camada 1 (Sensor Layer) operacional; integração sensor→núcleo validada |
+| **rea_interceptor.py** (Python) | ✅ Completo | `pytest` → 38 testes; Camada 1 (Sensor Layer) operacional; integração sensor→núcleo validada |
+| **mcp_client.py + fake_rea_server.py** (Python) | ✅ **NOVO — v1.4** | `pytest` → 24 testes; protocolo MCP (JSON-RPC/JSONL) com 4 transportes; servidor de referência executável |
 | **Documentação base** | ✅ Completa | SYMBIOTA.md, ai_continuity_handbook.md |
 | **Estrutura de repositório** | ✅ Organizada | Separação src/rust, src/python, docs, tests |
+
+### 🆕 Adicionado em 12/10/2026 (Sessão v1.4)
+
+#### MCPClient — comunicação com servidor REA externo (`src/python/mcp_client.py`)
+Protocolo **MCP** = JSON-RPC 2.0 com framing **JSONL** (uma mensagem JSON por linha).
+- **Métodos**: `initialize` (handshake + versionamento), `ping`, `rea/subscribe` (sessão isolada), `rea/capture`, `rea/release`
+- **4 transportes**: `LoopbackMcpTransport` (par em memória, testes), `StdioMcpTransport` (subprocesso), `TcpMcpTransport` (asyncio streams), `ProcessStdioTransport` (stdio do próprio processo, lado servidor)
+- **`MCPClient`**: request/response estrito (uma chamada em voo, protegida por `asyncio.Lock`), correlação de `id`, mapeamento de erros JSON-RPC, timeout propagado ao transporte
+- **Taxonomia de erros unificada**: `McpError` herda `REAInterceptionError` → falhas de comunicação são contidas pelo pipeline como qualquer falha de sensor
+- **Validação na fronteira**: todo payload de `rea/capture` é validado contra `rea_stream.schema.json` → `McpValidationError`
+- **`McpReaInterceptor`**: compõe `MCPClient` como backend de `REAInterceptor` — `feed_engine()` funciona sem alteração
+- **`FakeREAServer` + `fake_rea_server.py`**: servidor de referência executável (`python fake_rea_server.py --seed N`) — fonte de sinais para o cliente sem hardware real
+- **24 testes**: handshake, versionamento, ciclo de sessão, erros JSON-RPC, sessão inválida, timeout, 4 transportes (incluindo subprocess real e TCP em porta efêmera), queda de servidor contida
+
+#### Correções Aplicadas (Sessão v1.4)
+- **Bug real**: `REAInterceptor.start()` chamava `_on_start()` sincronamente — hooks async (handshake MCP) eram **nunca executados** (coroutines órfãs). Hooks agora são `async def` e aguardados; testes reduziram o runtime de 18s → 8s
+- **`feed_engine` resiliente**: falha ao iniciar o sensor (servidor fora) retorna `[]` com log em vez de propagar — invariante #7 estendida a inicialização; `strict=True` opta por propagar
+- **Windows ProactorEventLoop**: `connect_read_pipe` com protocolo custom quebrava (`_empty_waiter`) → `ProcessStdioTransport` usa `run_in_executor(sys.stdin.readline)`, portátil e suficiente para protocolo linha-a-linha
+
+#### Decisões da v1.4
+1. **JSONL sobre LSP/Content-Length**: framing linha-a-linha é suficiente para polling do sensor, mais simples de depurar e sem dependências
+2. **Request/response estrito**: uma chamada em voo por lock — evita correlação de IDs fora de ordem; `notifications` do servidor ficam como trabalho futuro
+3. **Erros MCP na raiz do sensor**: `McpError(REAInterceptionError)` permite contenção uniforme em `stream()`/`feed_engine` sem `except` por módulo
+4. **Servidor de referência executável**: `fake_rea_server.py` documenta o protocolo e permite experimentação manual sem hardware
 
 ### 🆕 Adicionado em 12/10/2026 (Sessão v1.3)
 
@@ -102,7 +127,11 @@ REA → ReaStream → EnvironmentProfile → InterfaceContract
 ### Fase 2: REA Integration (Curto prazo)
 - [x] Definir contrato de dados REA → Mutacore (JSON Schema formal) ✅ **v1.2**
 - [x] Implementar `REAInterceptor` base — captura syscalls, memory signatures, sinais ✅ **v1.3**
-- [ ] Criar `MCPClient` para comunicação com servidor REA externo
+- [x] Criar `MCPClient` para comunicação com servidor REA externo ✅ **v1.4**
+
+> **Fase 2 completa.** Fonte de sinais externa comunicável via MCP (stdio/TCP),
+> com servidor de referência executável para substituir `SimulatedReaInterceptor`
+> em implantações reais.
 
 ### Fase 3: Life-Harness & Volo-UI (Médio prazo)
 - [ ] `RuntimeAdaptationEngine` — geração dinâmica de bindings Python/Julia (substituir stub `spawn_harness`)
@@ -128,6 +157,9 @@ REA → ReaStream → EnvironmentProfile → InterfaceContract
 | **Krajicek threshold (rho_T)** | Limite teórico de complexidade de prova, previne colagem lógica | Cyclomatic complexity (semântica fraca), LOC (irrelevante) |
 | **JSON Schema Draft 2020-12 na fronteira** | Contrato formal validável, `additionalProperties: false` rejeita entrada não-confiável; prepara Fase 2 e persistência | Pydantic (dep extra + acoplamento), validação ad-hoc (deriva) |
 | **PyO3 FFI deferido** | Spike falhou no link (GNU Rust × MSVC Python); sem consumidor real no momento | Adotar MSVC toolchain agora (mudança ambiental sem justificativa funcional) |
+| **MCP = JSON-RPC 2.0 sobre JSONL** | Framing linha-a-linha suficiente para polling do sensor; depuração simples com `echo`/pipe; sem dependências | LSP/Content-Length (overkill), gRPC (peso de codegen) |
+| **Erros MCP herdam `REAInterceptionError`** | Taxonomia única de sensor → contenção uniforme em `stream()`/`feed_engine` | `except` por módulo, erros MCP como `RuntimeError` solto |
+| **Hooks async em `REAInterceptor`** | `_on_start` pode fazer I/O (handshake MCP, subscribe) sem quebrar a API | Hooks sync + `run_until_complete` (perde o loop) |
 
 ---
 
@@ -151,6 +183,7 @@ while True:
 5. **Banda de entropia**: `entropy > 4.5` (estrito) → caótico; `entropy == 4.5` → estável (v1.1)
 6. **Fonte da verdade REA**: entropia sempre computada de `signals`, nunca de `entropy_estimate` (v1.1)
 7. **Isolamento do sensor**: falhas de captura são contidas no `REAInterceptor.stream()`; sensor degenerado encerra o stream sem derrubar o núcleo (v1.3)
+8. **Falha de inicialização do sensor**: `feed_engine` retorna `[]` com log em vez de propagar (exceto `strict=True`); erros MCP herdam `REAInterceptionError` (v1.4)
 
 ### Estrutura de Dados REA Esperada
 ```json
@@ -175,6 +208,7 @@ while True:
 | **Mutacore core** | **`src/python/mutacore_engine.py`** | **Loop homeostático, REA, adaptação de interface (v1.1)** |
 | Contratos/schemas | `src/python/contracts.py` + `src/python/schemas/` | Serialização e validação JSON Schema (fronteira de dados) |
 | Sensor Layer (REA) | `src/python/rea_interceptor.py` | Interceptor base, backend simulado, feed do núcleo |
+| Cliente MCP | `src/python/mcp_client.py` | Protocolo MCP (JSON-RPC/JSONL), transportes, cliente, servidor de referência |
 | Handoff IA | `docs/ai_continuity_handbook.md` | Protocolo sincronização |
 | Dev guide | `docs/DEVELOPMENT.md` | Como contribuir, testar, debugar |
 | Resumo simples | `docs/SUMMARY_SIMPLE.md` | Visão geral não-técnica |
@@ -197,7 +231,7 @@ while True:
 1. LEIA: docs/CONTINUITY.md (este arquivo) — estado completo
 2. LEIA: docs/SYMBIOTA.md — especificação técnica
 3. RODE: cargo test (em src/rust) — 38 testes devem passar
-4. RODE: python -m pytest tests/ (em src/python) — 128 testes devem passar
+4. RODE: python -m pytest tests/ (em src/python) — 152 testes devem passar
 5. RODE: python hodge_automation.py (em src/python) — deve imprimir "Sucesso"
 6. LEIA: docs/DEVELOPMENT.md — workflow de desenvolvimento
 7. ESCOLHA: Próxima tarefa da Fase 1/2 (Roadmap acima)
@@ -211,4 +245,4 @@ while True:
 
 ---
 
-**Assinatura de Continuidade**: *MUTACORE v1.3 — Sensor Layer Operacional, Pipeline End-to-End Validado*
+**Assinatura de Continuidade**: *MUTACORE v1.4 — Fases 1 e 2 Completas, Pipeline End-to-End com REA Externo*
