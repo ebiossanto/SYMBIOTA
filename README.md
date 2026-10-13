@@ -44,6 +44,21 @@ Automação numérica para **Matrizes de Hodge** — decomposição harmônica d
 - `run()`: loop assíncrono — adapta interface **sem reinicializar**, instanciando harnesses logicamente isolados
 - **Isolamento**: falha em um harness não propaga ao núcleo (invariante #4)
 
+### Python: `rea_interceptor.py` — Camada 1 (Sensor Layer)
+**Engenharia reversa passiva** — a fronteira de coleta do MUTACORE.
+
+- `REAInterceptor` (base abstrata): ciclo de vida, captura única e stream contínuo, validação do output contra o schema
+- `SimulatedReaInterceptor`: backend de laboratório determinístico com amostragem balanceada (entropia exata, sem ruído de amostragem)
+- `SyscallTracingReaInterceptor`: interface de captura real (strace/eBPF, ETW, dtrace) — declara backends por plataforma, levanta `UnsupportedPlatformError` honestamente
+- `feed_engine()`: conecta o sensor ao loop homeostático — **pipeline end-to-end funcional**
+- **Isolamento**: falhas de captura não propagam ao núcleo; sensor degenerado é encerrado com segurança
+
+### Pipeline Completo Funcionando
+```
+[Sensor Layer]     [Núcleo Abstrato]        [Life-Harness]
+SimulatedReaInterceptor → ReaStream (schema) → MutacoreEngine → InterfaceContract → ActiveHarness
+```
+
 ### Python: `contracts.py` + `schemas/` — Fronteira de Dados
 **Contratos formais JSON Schema (Draft 2020-12)** — a fonte da verdade para validação de entrada.
 
@@ -95,6 +110,22 @@ async def stream():
 harnesses = asyncio.run(engine.run(stream()))
 ```
 
+### Pipeline Completo (Sensor → Núcleo)
+```python
+import asyncio
+from rea_interceptor import SimulatedReaInterceptor, feed_engine, CHAOS_PROFILE
+
+# Sensor simulado capturando componentes caóticos
+interceptor = SimulatedReaInterceptor(
+    (CHAOS_PROFILE,), seed=42, config=REAInterceptorConfig(sample_size=64)
+)
+engine = MutacoreEngine()
+
+# Pipeline: sensor → schema-validado → núcleo → contrato → harnesses
+harnesses = asyncio.run(feed_engine(interceptor, engine, cycles=5))
+print(engine.get_active_contract().protocol)  # Asynchronous_Stochastic_Relaxation
+```
+
 ## 📁 Estrutura do Projeto
 
 ```
@@ -107,12 +138,13 @@ SYMBIOTA/
 │   └── python/
 │       ├── mutacore_engine.py    # MUTACORE Core (loop homeostático)
 │       ├── contracts.py          # Serialização/validação JSON Schema
+│       ├── rea_interceptor.py    # Camada 1: Sensor Layer (REA)
 │       ├── hodge_automation.py   # Testes de matrizes Hodge
 │       ├── conftest.py           # Config pytest (seed fixa)
 │       ├── requirements.txt      # numpy, jsonschema
 │       ├── pyproject.toml        # ruff, mypy, pytest, coverage
 │       ├── schemas/              # JSON Schema Draft 2020-12 (3 contratos)
-│       └── tests/                # 90 testes (hodge + mutacore + contratos)
+│       └── tests/                # 128 testes (hodge + mutacore + contratos + REA)
 ├── docs/
 │   ├── SYMBIOTA.md               # Especificação técnica completa
 │   ├── ai_continuity_handbook.md # Manual de alinhamento IA-IA

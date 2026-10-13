@@ -14,6 +14,22 @@ e este projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Templates de PR, Issues (bug, feature, task)
 - Configurações de qualidade: ruff, mypy, clippy, rustfmt, cargo-audit, cargo-deny
 
+## [0.4.0] - 2026-10-12
+
+### Adicionado
+- **Python**: Camada 1 (Sensor Layer) — `reа_interceptor.py` (`REAInterceptor` base)
+  - Ciclo de vida completo: `start()`, `stop()`, context manager async
+  - `intercept_once()` (captura única validada) e `stream()` (stream contínuo p/ núcleo)
+  - `SimulatedReaInterceptor`: backend determinístico com amostragem balanceada
+    (entropia empírica exata quando `sample_size` múltiplo do alfabeto)
+  - `SyscallTracingReaInterceptor`: interface de captura real por plataforma
+    (Linux strace/eBPF, Windows ETW, macOS dtrace) com `UnsupportedPlatformError` honesto
+  - `ComponentProfile` + `PRESET_PROFILES` (stable_sensor H=0 → quantum_jitter H=6)
+  - `feed_engine()`: glue sensor → loop homeostático com gestão de ciclo de vida
+  - Isolamento do sensor: falhas contidas no stream; `max_consecutive_failures`
+    encerra stream de sensor degenerado (invariante #7)
+  - 38 testes incluindo end-to-end (sensor → núcleo → contrato)
+
 ## [0.3.0] - 2026-10-12
 
 ### Adicionado

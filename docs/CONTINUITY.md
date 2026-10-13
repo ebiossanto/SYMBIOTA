@@ -1,8 +1,8 @@
 # Documento de Continuidade — SYMBIOTA / MUTACORE
 
 > **Última atualização**: 12 de Outubro de 2026  
-> **Versão**: 1.2  
-> **Estado**: Fase 1 completa — contratos formais definidos, núcleo operacional
+> **Versão**: 1.3  
+> **Estado**: Fases 1-2 em progresso — sensor REA operacional, falta MCPClient
 
 ---
 
@@ -15,9 +15,27 @@
 | **ast_validator.rs** (Rust) | ✅ Completo | `cargo test` → 38 testes (27 unit + 11 integração), clippy `-D warnings` limpo, fmt limpo |
 | **hodge_automation.py** (Python) | ✅ Completo | `pytest` → 22 testes; `python hodge_automation.py` → "Sucesso" (exit 0) |
 | **mutacore_engine.py** (Python) | ✅ Completo | `pytest` → 37 testes; loop homeostático operacional; mypy limpo |
-| **contracts.py + schemas/** (Python) | ✅ **NOVO — v1.2** | `pytest` → 31 testes; JSON Schema Draft 2020-12 validando a fronteira de dados |
+| **contracts.py + schemas/** (Python) | ✅ Completo | `pytest` → 31 testes; JSON Schema Draft 2020-12 validando a fronteira de dados |
+| **rea_interceptor.py** (Python) | ✅ **NOVO — v1.3** | `pytest` → 38 testes; Camada 1 (Sensor Layer) operacional; integração sensor→núcleo validada |
 | **Documentação base** | ✅ Completa | SYMBIOTA.md, ai_continuity_handbook.md |
 | **Estrutura de repositório** | ✅ Organizada | Separação src/rust, src/python, docs, tests |
+
+### 🆕 Adicionado em 12/10/2026 (Sessão v1.3)
+
+#### REAInterceptor Base (`src/python/rea_interceptor.py`) — Camada 1 (Sensor Layer)
+- **`REAInterceptor` (ABC)**: base passiva de engenharia reversa — ciclo de vida (`start`/`stop`/context manager), `intercept_once()`, `stream()` contínuo, estatísticas, validação do output contra `rea_stream.schema.json`
+- **`SimulatedReaInterceptor`**: backend de laboratório determinístico (RNG semeado, round-robin de perfis) com **amostragem balanceada** — entropia empírica EXATA (`H = log2(alphabet_size)`) quando `sample_size` é múltiplo do alfabeto; assinatura de memória sha256 determinística
+- **`SyscallTracingReaInterceptor`**: interface de captura real por plataforma (Linux strace/eBPF, Windows ETW, macOS dtrace) — levanta `UnsupportedPlatformError` honestamente quando o backend real não está disponível (contrato explícito, spec "hardware desconhecido")
+- **`ComponentProfile` + `PRESET_PROFILES`**: presets laboratoriais (`stable_sensor` H=0, `linear_relay` H=1, `gpu_legacy` H=2, `chaos_bus` H=5, `quantum_jitter` H=6)
+- **`feed_engine()`**: glue sensor → núcleo — gerencia ciclo de vida e alimenta o loop homeostático
+- **Isolamento estendido ao sensor** (invariante #4): falhas de captura contidas no stream; `max_consecutive_failures` encerra stream de sensor degenerado sem derrubar o núcleo
+- **38 testes**: ciclo de vida, determinismo, conformidade schema, contenção de falhas, degeneração, e end-to-end (sensor → núcleo → contrato) verificando bandas de entropia contra a teoria `H = log2(k)`
+
+#### Decisões da v1.3
+1. **Separação sensor bruto vs. núcleo interpretador**: interceptor produz dados crus validados; `entropy_estimate` é advisory — o núcleo sempre recomputa (invariante #6 preservada)
+2. **Amostragem balanceada no backend simulado**: elimina ruído estatístico de amostragem finita — entropia exata e reproduzível para experimentos controlados
+3. **Contrato honesto para captura real**: `SyscallTracingReaInterceptor` declara backends por plataforma mas levanta `UnsupportedPlatformError` — sem fingir capacidade que requer privilégios elevados/kernel hooks
+4. **Degeneração de sensor tratada explicitamente**: falhas consecutivas acima do limite encerram o stream com log de erro (evita loop infinito em sensor quebrado)
 
 ### 🆕 Adicionado em 12/10/2026 (Sessão v1.2)
 
@@ -83,7 +101,7 @@ REA → ReaStream → EnvironmentProfile → InterfaceContract
 
 ### Fase 2: REA Integration (Curto prazo)
 - [x] Definir contrato de dados REA → Mutacore (JSON Schema formal) ✅ **v1.2**
-- [ ] Implementar `REAInterceptor` base — captura syscalls, memory signatures, sinais
+- [x] Implementar `REAInterceptor` base — captura syscalls, memory signatures, sinais ✅ **v1.3**
 - [ ] Criar `MCPClient` para comunicação com servidor REA externo
 
 ### Fase 3: Life-Harness & Volo-UI (Médio prazo)
@@ -131,7 +149,8 @@ while True:
 3. **Hodge orthogonality**: `||B12||_F < 1e-7` e `||B21||_F < 1e-7` para matrizes válidas
 4. **Isolamento**: Falha em um harness NÃO propaga para Mutacore core
 5. **Banda de entropia**: `entropy > 4.5` (estrito) → caótico; `entropy == 4.5` → estável (v1.1)
-6. **Fonte da verdade REA**: entropia sempre computada de `signals`, nunca de `entropy_estimate`
+6. **Fonte da verdade REA**: entropia sempre computada de `signals`, nunca de `entropy_estimate` (v1.1)
+7. **Isolamento do sensor**: falhas de captura são contidas no `REAInterceptor.stream()`; sensor degenerado encerra o stream sem derrubar o núcleo (v1.3)
 
 ### Estrutura de Dados REA Esperada
 ```json
@@ -154,7 +173,8 @@ while True:
 | Rust core | `src/rust/ast_validator.rs` | Isomorfismo Alfa + Krajicek |
 | Python numérico | `src/python/hodge_automation.py` | Matrizes Hodge + tolerância |
 | **Mutacore core** | **`src/python/mutacore_engine.py`** | **Loop homeostático, REA, adaptação de interface (v1.1)** |
-| **Contratos/schemas** | **`src/python/contracts.py` + `src/python/schemas/`** | **Serialização e validação JSON Schema — fronteira de dados (v1.2)** |
+| Contratos/schemas | `src/python/contracts.py` + `src/python/schemas/` | Serialização e validação JSON Schema (fronteira de dados) |
+| Sensor Layer (REA) | `src/python/rea_interceptor.py` | Interceptor base, backend simulado, feed do núcleo |
 | Handoff IA | `docs/ai_continuity_handbook.md` | Protocolo sincronização |
 | Dev guide | `docs/DEVELOPMENT.md` | Como contribuir, testar, debugar |
 | Resumo simples | `docs/SUMMARY_SIMPLE.md` | Visão geral não-técnica |
@@ -177,7 +197,7 @@ while True:
 1. LEIA: docs/CONTINUITY.md (este arquivo) — estado completo
 2. LEIA: docs/SYMBIOTA.md — especificação técnica
 3. RODE: cargo test (em src/rust) — 38 testes devem passar
-4. RODE: python -m pytest tests/ (em src/python) — 90 testes devem passar
+4. RODE: python -m pytest tests/ (em src/python) — 128 testes devem passar
 5. RODE: python hodge_automation.py (em src/python) — deve imprimir "Sucesso"
 6. LEIA: docs/DEVELOPMENT.md — workflow de desenvolvimento
 7. ESCOLHA: Próxima tarefa da Fase 1/2 (Roadmap acima)
@@ -191,4 +211,4 @@ while True:
 
 ---
 
-**Assinatura de Continuidade**: *MUTACORE v1.2 — Fase 1 Completa, Contratos Formais Validados*
+**Assinatura de Continuidade**: *MUTACORE v1.3 — Sensor Layer Operacional, Pipeline End-to-End Validado*

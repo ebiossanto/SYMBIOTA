@@ -57,29 +57,29 @@ Imagine um **tradutor universal instantâneo**:
 
 | Item | Status | O Que Significa |
 |------|--------|-----------------|
-| Fundação matemática | ✅ **Pronta** | Base teórica validada, 97 testes passando (38 Rust + 59 Python) |
-| Validador Rust | ✅ **Funcionando** | `cargo test` → tudo verde |
-| Validador Python | ✅ **Funcionando** | `pytest` → tudo verde |
-| **MutacoreEngine (Python)** | ✅ **PRONTO** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
+| Fundação matemática | ✅ **Pronta** | Base teórica validada, 166 testes passando (38 Rust + 128 Python) |
+| **Motor principal (MutacoreEngine)** | ✅ **PRONTO** | O "loop principal" funciona: lê ambiente → adapta interface → cria ponte isolada |
+| **Sensor REA (interceptação)** | ✅ **PRONTO** | Captura sinais/comandos do componente e alimenta o motor automaticamente |
 | **Contratos de dados (JSON Schema)** | ✅ **PRONTO** | Formato dos dados validado formalmente — rejeita dados malformados na entrada |
 | Documentação técnica | ✅ **Completa** | Specs, guias, handoff para IAs |
-| Integração REA real | 🟡 **Planejada** | Conectar sensores reais (Fase 2) |
+| Conexão REA real (hardware) | 🟡 **Planejada** | Conectar sensores reais (Fase 2 — MCPClient) |
 | Interface visual (Volo-UI) | ⏳ **Futura** | Terminal adaptativo (Fase 3) |
 
-### Como o Motor Funciona na Prática (v1.1)
-```python
-engine = MutacoreEngine()
-perfil = engine.read_environment_via_rea(sinais_do_hardware)  # "ouve" o componente
-contrato = engine.adapt_interface(perfil)                       # escolhe o protocolo certo
-harness = engine.spawn_harness(contrato)                        # cria ponte isolada
+### O Pipeline Já Funciona Ponta a Ponta
 ```
-Se a ponte falhar, o motor **continua funcionando** — falha não vira efeito dominó.
+Sensor (captura)  →  Núcleo (adapta)  →  Ponte isolada (executa)
+      REA      →    MutacoreEngine   →    Harness
+```
+O sensor "ouve" um componente novo (sinais, comandos de sistema), o motor escolhe o protocolo de comunicação certo e cria uma ponte isolada — **sem parar o sistema**. Se a ponte falhar, o motor **continua funcionando** — falha não vira efeito dominó.
 
 ---
 
 ## 🗺️ Próximos 3 Passos Concretos
 
-1. **Conexão REA Real** (Fase 2, 2-3 semanas)
+1. **MCPClient** (Fase 2, 1-2 semanas)
+   - Comunicar com servidor REA externo (fonte real de sinais, não simulada)
+
+2. **Life-Harness** (Fase 3, 3-4 semanas)
    - Plugar sensores reais (syscalls, memória, sinais)
    - Testar com hardware físico variado
 
@@ -139,7 +139,7 @@ Se a ponte falhar, o motor **continua funcionando** — falha não vira efeito d
 
 ## ✨ Em Resumo Para Executivos
 
-> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. A base matemática está sólida (97 testes automatizados passando: 38 Rust + 59 Python) e o **motor principal já funciona** — ele escuta um componente novo, escolhe o protocolo de comunicação certo e cria uma ponte isolada, sem parar o sistema. Próximo marco: conectar sensores reais (REA). Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
+> **Estamos construindo um "sistema operacional de adaptação"** que elimina a barreira entre software e hardware desconhecido. O pipeline central **já funciona ponta a ponta** com 166 testes automatizados (38 Rust + 128 Python): o sensor captura sinais do componente, o motor escolhe o protocolo certo e cria uma ponte isolada — sem parar o sistema. Próximo marco: conectar a fonte real de sinais (servidor REA via MCP). Risco técnico baixo — inovação está na arquitetura, não em dependências externas.
 
 ---
 
